@@ -3,13 +3,13 @@
 | 项目 | 内容 |
 |---|---|
 | 项目名称 | 南京工业职业技术大学产业数据库与人才需求预测系统 |
-| 文档日期与状态 | 2026-11-27，评审稿 |
+| 文档日期与状态 | 2026-12-01，已收敛评审稿 |
 | 本轮范围 | T-01 至 T-06。T-04 包含预测基线与回测规则，T-06 为启用前评审模板。 |
 | 版本 | T-03 和 T-06 的拟定模板版本为 1.1.0，其余模板为 1.0.0。 |
 | 项目依据 | [spec.md](./spec.md)、[plan.md](./plan.md)、`db-design.md`（项目内部文档） |
 | 结构参考 | [TalentInsight 的通用约定与模板编排](https://github.com/HaoDev203/TalentInsight/blob/main/SDD/ai-prompts.md#L10-L271)。附件 forcast_promt.md 中的字段匹配、教学建议和企业判断模板。 |
 
-本文定义模型调用时机、提示词、输入输出与后端校验。业务义务以项目规格为依据，服务与接口以技术方案为依据，落库字段以数据库设计为依据。标记为待确认的接口、字段或规则应在实现前裁决，并同步受影响的权威文档。
+本文定义模型调用时机、提示词、输入输出与后端校验。业务义务以项目规格为依据，服务与接口以技术方案为依据，落库字段以数据库设计为依据。各项首期可配置口径均已在 `spec.md` 与 `plan.md` 中冻结默认值，并可通过 `user_db.system_config` 调整。
 
 ## 0. 通用约定
 
@@ -17,10 +17,10 @@
 
 | 模板 | 功能 | 需求 / 验收 | 负责服务 | 范围状态 |
 |---|---|---|---|---|
-| T-01 | 岗位技能抽取 | REQ-04 / AC-04 | data-service 发起、校验与保存，ai-service 调用模型 | 已明确模型用途，本稿有完整正文。 |
+| T-01 | 岗位技能抽取 | REQ-04 / AC-04 | data-service 发起、校验与保存（支持单条同步与 RocketMQ 批量异步编排），ai-service 调用模型 | 已明确模型用途，本稿有完整正文。 |
 | T-02 | 标准技能标签映射建议 | REQ-04 / AC-04 | data-service 匹配、校验与保存，ai-service 给出模型建议 | 词典优先和人工确认规则已获用户确认，本稿有完整正文。 |
 | T-03 | 导入字段映射建议 | REQ-01 / AC-01 | data-service 管理导入，ai-service 给出字段建议 | 确定性匹配优先，语义建议保留人工核对，沿用现有批次。 |
-| T-04 | 人才需求预测模型调用 | REQ-05 / AC-05 | data-service 编排与保存，ai-service 调用已登记模型 | 给出可复现的工程基线与回测方法。正式验收按校方确认的口径和覆盖执行。 |
+| T-04 | 人才需求预测模型调用 | REQ-05 / AC-05 | data-service 编排与保存，ai-service 调用已登记模型 | 给出可复现的线性趋势/移动平均基线（含朴素法对照）与回测方法，按 `spec.md` 可配置默认口径执行。 |
 | T-05 | 分析报告文字摘要 | REQ-10 / AC-10 | data-service 核验事实与保存，ai-service 选择摘要事实 | 报告编制获准使用摘要模型时调用，事实取自本次报告依据。 |
 | T-06 | 课程更新建议草稿 | REQ-07、REQ-08 / AC-07、AC-08 | curriculum-service 组织及校验资料，ai-service 生成草稿 | 草稿模板供评审。现有课程流程由教师编写并正式提交建议。 |
 
@@ -33,7 +33,7 @@
 
 ### 0.3 调用粒度、错误与版本
 
-T-01 每次请求分析一条招聘发布。词典匹配在 `data-service` 内执行，只有无法唯一匹配且存在候选的原词才调用 T-02。T-02 建议随本次抽取响应返回，数据分析员采纳后通过现有校正接口写入正式标签。T-03 依附导入批次，T-04 依据现有预测任务契约，T-05 依附报告编制。T-06 在获准启用后于教师正式提交前使用。模型调用在数据库事务外完成。
+T-01 支持单条同步抽取（`POST /api/v1/postings/{postingId}/skill-extractions`）及批量异步编排（`POST /api/v1/skill-extraction-jobs` 通过 RocketMQ 逐条调用 T-01 并推进进度）。词典匹配在 `data-service` 内执行，只有无法唯一匹配且存在候选的原词才调用 T-02。T-02 建议随本次抽取响应返回，数据分析员采纳后通过现有校正接口写入正式标签。T-03 依附导入批次，T-04 依据现有预测任务契约，T-05 依附报告编制（启用 AI 摘要时经 RocketMQ 异步生成）。T-06 在获准启用后于教师正式提交前使用。模型调用在数据库事务外完成。
 
 输入输出容量、截止时间和已批准的重试条件按项目配置确定。每次调用固定模板编号、模板版本及实际使用的模型配置版本，并通过请求标识关联。提示词正文、输出契约或判断规则发生变化时发布新版本，历史记录继续指向当时的版本。
 
@@ -41,13 +41,13 @@ T-01 每次请求分析一条招聘发布。词典匹配在 `data-service` 内�
 
 复用 `user_db.audit_event`。操作类型、目标、结果、时间和已识别操作者使用已有字段。`detail` 保存结构化诊断信息，包含 `requestId`、`postingId`、模板编号及版本、请求与实际模型配置版本、结果、耗时及适用的错误码。依赖未完成调用且无法核对实际配置版本时，实际版本记为空。日志与审计以必要诊断信息为限，证据仍按现有发布来源和正式标签字段核验。
 
-T-01、T-02、启用时的 T-03 和 T-05，以及后续标签校正分别记录实际行为。T-04 的实际配置及执行结果以预测任务记录为依据。T-06 只在有获授权的调用入口时按本节记录。审计写入遵循现有跨服务审计边界，需处理调用失败和重复投递。 [审计边界](./plan.md?plain=1#L195) · 审计字段见项目内部 `db-design.md`
+T-01、T-02、启用时的 T-03 和 T-05，以及后续标签校正分别记录实际行为。T-04 的实际配置及执行结果以预测任务记录为依据。T-06 只在有获授权的调用入口时按本节记录。跨服务审计通过 RocketMQ 审计 Topic 投递（重要操作可同步回退调用内部接口），并由 `user_db.audit_event` 的 `(source_service, source_event_id)` 唯一键幂等去重。 [plan.md](./plan.md#跨服务审计与请求幂等) · `db-design.md`（项目内部文档）
 
 ## 1. T-01 岗位技能抽取
 
 ### 1.1 调用时机与职责
 
-入口为 `POST /api/v1/postings/{postingId}/skill-extractions`。公共输入为 `SkillExtractionRequest`，方案中成功响应为 `201 PostingSkillsView`。 [抽取接口](./plan.md?plain=1#L248)
+单条同步入口为 `POST /api/v1/postings/{postingId}/skill-extractions`（成功响应 `201 PostingSkillsView`），批量异步入口为 `POST /api/v1/skill-extraction-jobs`（`202 JobView`，Worker 逐条调用 T-01 并保存关联）。 [plan.md](./plan.md#核心-restful-api-路由骨架)
 
 | 环节 | 归属 | 执行要求 |
 |---|---|---|
@@ -67,7 +67,7 @@ T-01、T-02、启用时的 T-03 和 T-05，以及后续标签校正分别记录�
 | modelConfigVersionId | 十进制字符串标识 | 后端上下文必填 | 从 SkillExtractionRequest 的配置版本标识解析。此表使用内部键名，与 ForecastRunRequest 中的名称对齐。 |
 | 原文快照及来源 | 受控后端引用 | 证据追溯必需 | 实际发送文本及 posting_source、source_record 的关联依据。 |
 
-模型消息只传原岗位标题和职位描述。以非空职位描述作为调用条件，描述缺失或空白时在调用前返回 422。岗位标题用于辅助理解，标题上带有“须掌握”“需熟练”等明确要求且保留完整要求语境的连续原文，可以作为证据。只有职位名或技术词的标题不作为抽取证据。
+模型消息只传原岗位标题和职位描述。针对智联招聘 2024 等含 HTML 标签（`<div>`/`<p>`/`<br>`）的原始职位描述，入库清洗阶段先行剥离 HTML 标签并规范化空白后再落库至 `recruitment_posting.job_description`；T-01 直接读取清洗落库后的文本，`evidence` 与库内 `job_description` 逐字一致。描述缺失或空白时在调用前返回 422。岗位标题用于辅助理解，标题上带有“须掌握”“需熟练”等明确要求且保留完整要求语境的连续原文，可以作为证据。只有职位名或技术词的标题不作为抽取证据。
 
 ### 1.3 模型提示词正文
 
@@ -226,7 +226,7 @@ evidenceField 只取 originalJobName 或 jobDescription。
 | 超时 | 返回 `504 ErrorView`，迟到结果失去本次写入资格。 |
 | 发布归并或同期人工校正 | 返回 `409 ErrorView`，保留有效业务结果和人工结论。 |
 
-ErrorView 使用 errorCode、message、requestId 及适用的 details。调用前的数据校验失败、模型输出不合规、依赖不可用、超时及并发冲突分别按本节约定的 HTTP 状态反馈，errorCode 在服务侧复用对应的项目错误码。 [状态码与异常契约](./plan.md?plain=1#L311)
+ErrorView 使用 errorCode、message、requestId 及适用的 details。调用前的数据校验失败、模型输出不合规、依赖不可用、超时及并发冲突分别按本节约定的 HTTP 状态反馈，errorCode 在服务侧复用对应的项目错误码。 [plan.md](./plan.md#异常契约与联动验证)
 
 #### PostingSkillsView 的抽取响应
 
@@ -261,7 +261,7 @@ ErrorView 使用 errorCode、message、requestId 及适用的 details。调用�
 | 标签状态 | 由后端按现有治理规则维护 posting_skill.state_code，保持发布与技能唯一关联。 |
 | 本次运行及模板版本 | 复用 user_db.audit_event.detail，按第 0.4 节记录。 |
 
-正式标签写入仍使用 data_db 本地事务，跨服务审计投递按技术方案的既有边界处理。已有审计字段用于运行追溯，原文引文用于复核正式标签。 标签关系及字段见项目内部 `db-design.md`
+正式标签写入仍使用 data_db 本地事务，跨服务审计通过 RocketMQ 异步投递去重处理。已有审计字段用于运行追溯，原文引文用于复核正式标签。 `db-design.md`（项目内部文档）
 
 ### 1.7 验收与回归
 
@@ -290,7 +290,7 @@ ErrorView 使用 errorCode、message、requestId 及适用的 details。调用�
 | ai-service | 加载固定 T-02 版本并调用模型，返回建议及实际模型配置版本。 |
 | 数据分析员 | 查看本次推荐及原文。采纳时使用现有标签校正操作，放弃时关闭当次提示。 |
 
-采纳接口沿用 `PUT /api/v1/postings/{postingId}/skills/{skillId}`。路径的 skillId 使用本次拟采纳的已有标签。`SkillCorrectionRequest` 提交 `desiredState`（目标为有效）与可核对的原文 `evidence`。后端按既有校正契约处理，成功返回 `200 PostingSkillsView`。 [标签校正与分析接口](./plan.md?plain=1#L249)
+采纳接口沿用 `PUT /api/v1/postings/{postingId}/skills/{skillId}`。路径的 skillId 使用本次拟采纳的已有标签。`SkillCorrectionRequest` 提交 `desiredState`（目标为有效）与可核对的原文 `evidence`。后端按既有校正契约处理，成功返回 `200 PostingSkillsView`。 [plan.md](./plan.md#核心-restful-api-路由骨架)
 
 ### 2.2 输入
 
@@ -491,7 +491,16 @@ suggestedSkillId 是一个候选字符串 ID 或 null，reason 是非空字符�
 | 职位描述、岗位职责、岗位描述 | recruitment_posting.job_description | 按来源模板选择该文件的实际列。模板未指定主列且出现同目标冲突时转人工核对。辅助列“职位简述”按授权保留为原字段。 |
 | 发布日期、发布时间 | recruitment_posting.published_date | 按原始发布时间核对日期。仅在原值包含具体时刻且时间口径可确认时填入 published_at。缺少日期按可空字段处理。 |
 
-其他已登记的列沿用来源模板。未知原字段在来源授权允许时保存在 `source_record.raw_fields`。 招聘发布字段见项目内部 `db-design.md`
+| 智联 2024 已核对表头（19 列模板） | 对应项目字段 / 规则 |
+|---|---|
+| `企业名称`、`初级分类`（`IT服务`）、`来源`（`智联招聘`） | `enterprise.enterprise_name`、`industry_code`（`IT_SERVICE`）、`data_source` 核验。 |
+| `招聘岗位`、`职位描述` | `original_job_name`、`job_description`（入库前剥离 `<div>`/`<p>`/`<br>` 等 HTML 标签并规范化空白）。 |
+| `工作城市` | `region` 匹配长三角苏浙沪皖地市；非长三角城市记录保留在 `source_record` 与质量台账，不入主题统计。 |
+| `最低月薪`、`最高月薪`、`学历要求`、`要求经验` | 映射 `salary_min`、`salary_max`（为空记入质量台账）及标准化 `education_code`、`experience_code`，保留原文本。 |
+| `招聘发布日期`（Excel 序列整数如 `45456`） | 按 `1899-12-30` 基准日解析为 ISO 日期 `published_date`（`2024-06-13`）。 |
+| 空值全空列（`工作区域`、`招聘人数`、`公司地点`、`工作地点`、`招聘结束日期`、`招聘结束年份`） | 按可空字段或 `source_record.raw_fields` 留痕处理，不阻塞业务行导入。 |
+
+其他已登记的列沿用来源模板。未知原字段在来源授权允许时保存在 `source_record.raw_fields`。 `db-design.md`（项目内部文档）
 
 ### 3.3 模型提示词正文
 
@@ -632,11 +641,11 @@ matchType、reason。是否采用、导入状态和业务行能否入库由 data
 - 校验 JSON 结构、列数和顺序、序号、原表头、必填键及字段键值配对。AI 推荐目标须在白名单内且未被占用。逐条确认情况与 `matchType` 一致；出现多列占用同一目标时转人工处理。
 - 后端按完全匹配、AI 语义建议和待确认三类汇总结果。来源模板验证通过的完全匹配视为已映射；模型建议保留待人工核对。映射确认依据是来源模板和实际列内容，显示与决策使用匹配类型及原因。模板没有经过校准的置信度字段，人工核对依据为原表头、字段含义和匹配理由。
 - 通过现有 `JobView.failureCode`、`message` 和 `requestId` 反馈表头问题。全为“待确认”是合法输出，区分于输出不合规、超时及模型不可用。模型输出不合规时整次建议作废；失败原因按实际情况记录，分析员仍可按已确认模板修正。
-- 模板和必填字段校验通过后才处理业务行。表头核对失败时，主题数据和增量位置保持原有成功边界。原样重试复用原 `Idempotency-Key`，修正文件或参数后使用新键。 [异步任务与幂等契约](./plan.md?plain=1#L300)
+- 模板和必填字段校验通过后才处理业务行。表头核对失败时，主题数据和增量位置保持原有成功边界。`Idempotency-Key` 由 Redis 短期防重锁（`SETNX`）校验，原样重试复用原键，修正文件或参数后使用新键。 [plan.md](./plan.md#跨服务审计与请求幂等)
 
 ### 3.6 数据映射与版本追溯
 
-`sourceIndex` 与 `sourceHeader` 用于确认物理列和原表头。`targetField`、`targetFieldName` 对应已确认来源模板的目标字段和说明。`matchType`、`reason` 汇总到现有批次反馈和必要的调用诊断。批次使用 `ingestion_batch.input_ref`、`result_code` 追溯输入与结果；确认并入库后通过 `source_record.origin_ref`、`raw_fields` 核对原始出处和字段。模板版本和实际模型配置版本沿用第 0.4 节。 导入与来源记录见项目内部 `db-design.md`
+`sourceIndex` 与 `sourceHeader` 用于确认物理列和原表头。`targetField`、`targetFieldName` 对应已确认来源模板的目标字段和说明。`matchType`、`reason` 汇总到现有批次反馈和必要的调用诊断。批次使用 `ingestion_batch.input_ref`、`result_code` 追溯输入与结果；确认并入库后通过 `source_record.origin_ref`、`raw_fields` 核对原始出处和字段。模板版本和实际模型配置版本沿用第 0.4 节。 `db-design.md`（项目内部文档）
 
 ### 3.7 验收与回归
 
@@ -655,7 +664,7 @@ matchType、reason。是否采用、导入状态和业务行能否入库由 data
 
 ### 4.1 调用时机与职责
 
-复用 `POST /api/v1/forecast-runs` 受理模型任务，使用 `GET /api/v1/forecast-runs/{runId}` 和 `GET /api/v1/forecast-runs/{runId}/results` 查询状态与结果。`data-service` 负责核查来源覆盖、确定统计范围及目标时间，按已授权配置经 `ai-service` 执行实际预测模型，再保存真实运行结果。评估通过 `POST /api/v1/forecast-runs/{runId}/evaluations` 登记。 [预测接口与 DTO](./plan.md?plain=1#L251)
+复用 `POST /api/v1/forecast-runs` 受理模型任务（经 RocketMQ 异步执行），使用 `GET /api/v1/forecast-runs/{runId}` 和 `GET /api/v1/forecast-runs/{runId}/results` 查询状态与结果。`data-service` 负责核查来源覆盖、确定统计范围及目标时间，按已授权配置经 `ai-service` 执行实际预测模型，再保存真实运行结果。评估通过 `POST /api/v1/forecast-runs/{runId}/evaluations` 登记。 [plan.md](./plan.md#核心-restful-api-路由骨架)
 
 ### 4.2 输入
 
@@ -669,10 +678,10 @@ matchType、reason。是否采用、导入状态和业务行能否入库由 data
 
 ### 4.3 模型调用约束
 
-- **工程基线使用最近一期观测值。** 选择已登记的朴素模型配置后，按该配置的时间粒度，将同范围、同指标、最近一个完整观测期的值作为目标期的预测值。各维度组合使用自己的观测序列。历史数据覆盖须可核对，观测期缺失按数据条件不足处理，只有来源覆盖完整且按相同口径核得零值时才使用零值。其他配置使用各自定义的方法。 [朴素预测方法](https://otexts.com/fpp3/toolbox.html#na%C3%AFve-method)
-- **回测采用按时间划分的留出评估。** 先确定历史输入截止时间和后续的留出时段，用截止时间前可用的观测进行预测，再与留出时段的真实观测配对。用同指标、同单位配对结果的平均绝对误差（MAE）记录工程回测结果。记录输入截止时间、留出范围、数据出处、维度、指标、单位、配对数与缺失情况。无有效配对时登记依据和不足原因，metric_value 留空。 [预测评估与 MAE](https://otexts.com/fpp3/toolbox.html#point-forecast-accuracy)
-- **趋势、排行和预警基于已校验结果。** 按时间区间展示预测趋势，排行限于同一比较范围、指标、单位和时段。只有已确认的预警规则被实际触发时填写预警类别和依据；未配置规则时报告该配置缺口，相关字段保持空值。T-05 可引用已核验的预测结果。
-- **正式验收使用经核对的覆盖与校方规则。** 需确认验收数据范围、预测周期及指标口径、量化判定和预警规则。现有 CnOpenData 是真实招聘数据，可用于字段、导入与技能抽取验证。其发布时间分散，能否用于正式预测验收须先按目标范围核对历史覆盖及留出观测。 [预测数据前提](./plan.md?plain=1#L23) · [AC-05](./spec.md?plain=1#L78)
+- **默认基线采用线性趋势 / 近 3 期移动平均模型（保留朴素法作对照）。** 按月粒度对目标维度观测序列（`LINEAR_TREND` 或 `MOVING_AVG_3`）计算目标期预测值 $\hat{y}$；同时支持登记朴素模型（`NAIVE`，取最近一个有效观测月实测值 $y_t$）作为实验对照。历史观测期缺失按数据条件不足处理，只有来源覆盖完整且按相同口径核得零值时才计为零值。
+- **回测采用按时间划分的留出评估。** 先确定历史输入截止时间和后续的留出时段，用截止时间前可用的观测进行预测，再与留出时段的真实观测配对。用同指标、同单位配对结果的平均绝对误差（MAE）记录回测结果。记录输入截止时间、留出范围、数据出处、维度、指标、单位、配对数与缺失情况（含首尾观测日期边界）。无有效配对时登记依据和不足原因，metric_value 留空。 [预测评估与 MAE](https://otexts.com/fpp3/toolbox.html#point-forecast-accuracy)
+- **趋势、排行和预警基于已校验结果。** 按时间区间展示预测趋势，排行限于同一比较范围、指标、单位和时段。预警比较基准明确为**预测值 $\hat{y}$ 相对最近一个有效观测月实测值 $y_t$ 的变化率**（默认 `|ŷ - y_t| / y_t > 20%` 触发 `SURGE` / `DROP`，当 $y_t = 0$ 且 $\hat{y} > 0$ 时触发显著增长预警）；`alert_basis` 记录规则版本、阈值、$y_t$ 与 $\hat{y}$。T-05 可引用已核验的预测结果。
+- **首期默认可配置预测口径与真实数据验证**。首期冻结默认预测口径（按月聚合、默认 `LINEAR_TREND`/`MOVING_AVG_3`、留出法 MAE 评估、相对上个有效观测月实测值变化超 ±20% 预警，均可在 `user_db.system_config` 调整）。当选定范围有效观测月不足（默认 `< 3` 个有效观测月）时，直接返回 422 数据条件不足失败（Fail-Fast），不生成虚假预测。智联招聘 2024 长三角真实数据（2,800 条，覆盖 `2024-05-09`～`2024-09-28` 共 5 个有效观测月，其中 6～8 月为 3 个完整自然月，首尾日期边界如实记录于 `input_scope` 与 `evaluation.basis`）可直接支撑 `AC-05` 真实数据端到端预测与留出 MAE 验收（5～8 月拟合 + `2024-09` 留出回测）。 [plan.md](./plan.md#spec-审查结果) · [spec.md](./spec.md#验收标准)
 
 ### 4.4 输出契约
 
@@ -691,16 +700,16 @@ matchType、reason。是否采用、导入状态和业务行能否入库由 data
 
 ### 4.6 数据映射与版本追溯
 
-forecast_run 记录 model_config_version_id、input_scope 和 result_code。forecast_result 使用对应维度标识、period_start、period_end、metric_code、metric_value、rank_no、alert_code 和 alert_basis。dimension_key 由后端按已确认维度计算。forecast_evaluation 保存实际评估指标和 basis。 预测数据设计见项目内部 `db-design.md`
+forecast_run 记录 model_config_version_id、input_scope 和 result_code。forecast_result 使用对应维度标识、period_start、period_end、metric_code、metric_value、rank_no、alert_code 和 alert_basis。dimension_key 由后端按已确认维度计算。forecast_evaluation 保存实际评估指标和 basis。 `db-design.md`（项目内部文档）
 
 ### 4.7 验收与回归
 
 | 用例 | 预期结果 | AC-05 对应 |
 |---|---|---|
 | T04-01 | 对符合验收范围的真实观测运行已确认的模型，结果关联范围、指标及实际配置版本。 | 至少一个可核对的模型运行。 |
-| T04-02 | 输入不足或模型调用失败，任务返回明确失败。 | 保持结果真实性。 |
-| T04-03 | 按校方确认的规则核对趋势、排行、预警及评估依据。 | 覆盖 AC-05 的结果和评估。 |
-| T04-04 | 核对基线预测与同口径最近完整期的实际观测，独立核算留出时段 MAE 并验证没有将留出期数据用于预测输入。 | 验证模型和评估可复现。 |
+| T04-02 | 输入周期不足（如 `< 3` 期）返回明确 422 数据不足失败；模型调用失败记录 `FAILED` 与原因。 | 保持结果真实性（Fail-Fast）。 |
+| T04-03 | 按可配置默认规则（按月聚合、相对最近有效观测月 ±20% 预警）核对趋势、排行、预警及评估依据。 | 覆盖 AC-05 的结果和评估。 |
+| T04-04 | 在智联 2024 长三角 5 个有效观测月（`2024-05-09`～`2024-09-28`）上核对 `LINEAR_TREND`/`MOVING_AVG_3` 预测与 `2024-09` 留出时段 MAE，保留实际日期边界并验证没有将留出期数据用于预测输入。 | 验证模型和评估可复现。 |
 | T04-05 | 在观测时间有缺口或留出期无有效配对时，分别核对任务的数据不足结果和评估依据。 | 验证缺失观测不会生成零值预测或虚假误差。 |
 
 ## 5. T-05 分析报告文字摘要
@@ -709,7 +718,7 @@ forecast_run 记录 model_config_version_id、input_scope 和 result_code。fore
 
 ### 5.1 调用时机与职责
 
-复用 `POST /api/v1/reports` 编制报告。服务端仅在报告编制明确启用模型摘要且已有获授权的模型配置时安排调用。摘要模式由服务端确定，ReportRequest 沿用现有字段。常规报告继续使用现有编制与导出流程。摘要模式下，`data-service` 先核验报告范围和依据，再组织可直接使用的事实句。`ai-service` 调用模型返回选中的事实 ID。data-service 根据原事实生成摘要，归入报告正文并保留依据。通过 `GET /api/v1/reports/{reportId}` 查看，通过 `GET /api/v1/reports/{reportId}/export` 导出，沿用已有 ReportRequest、ReportView 和导出契约。
+复用 `POST /api/v1/reports` 编制报告。常规报告同步生成（返回 `201`，状态 `SUCCEEDED`）。当 `ReportRequest` 明确启用 AI 摘要且已有获授权的模型配置时，服务端受理后返回 `202` 并经 RocketMQ 异步执行（更新 `analysis_report.state_code`）：`data-service` 先核验报告范围和依据，再组织可直接使用的事实句，`ai-service` 调用模型返回选中的事实 ID，`data-service` 根据原事实生成摘要归入报告正文并置为终态。通过 `GET /api/v1/reports/{reportId}` 查看状态与内容，通过 `GET /api/v1/reports/{reportId}/export` 导出，沿用已有 ReportView 和导出契约。
 
 ### 5.2 输入
 
@@ -798,20 +807,20 @@ facts 是报告范围内的事实列表。factId 由调用端提供，statement 
 
 ### 5.5 后端校验与失败
 
-严格校验 JSON、ID 白名单及重复项。合法 ID 对应的原事实句按选定顺序渲染。摘要模式下，缺少可核验事实在调用前返回 422，合法空数组按未形成可用摘要返回 422。模型配置或服务不可用返回 503，输出不合规返回 502，超时返回 504。本次带摘要报告仅在完成核验时保存，失败通过 ErrorView 反馈实际原因。 [报告接口](./plan.md?plain=1#L255) · [异常契约](./plan.md?plain=1#L311)
+严格校验 JSON、ID 白名单及重复项。合法 ID 对应的原事实句按选定顺序渲染。摘要模式下，缺少可核验事实在调用前返回 422，合法空数组按未形成可用摘要记录失败。模型配置或服务不可用、输出不合规、超时均记录真实失败状态与 `failure_reason`（同步校验错误按 ErrorView 反馈）。本次带摘要报告仅在完成核验时置为 `SUCCEEDED`。 [plan.md](./plan.md#核心-restful-api-路由骨架) · [plan.md](./plan.md#异常契约与联动验证)
 
 ### 5.6 数据映射与版本追溯
 
-analysis_report.basis 保存所用统计范围及事实出处，report_content 保存已核验的报告正文和摘要。涉及预测结果时按现有 forecast_run_id 关联。模板版本、实际配置及调用结果沿用 audit_event。导出读取已经保存的报告及依据，复用现有 Word、PDF、Excel 输出能力。 报告表定义见项目内部 `db-design.md`
+analysis_report.basis 保存所用统计范围及事实出处，report_content 保存已核验的报告正文和摘要，state_code 与 failure_reason 记录异步摘要生成状态与失败原因。涉及预测结果时按现有 forecast_run_id 关联。模板版本、实际配置及调用结果沿用 audit_event。导出读取已经保存的报告及依据，复用现有 Word、PDF、Excel 输出能力。 `db-design.md`（项目内部文档）
 
 ### 5.7 验收与回归
 
 | 用例 | 预期结果 | AC-10 对应 |
 |---|---|---|
-| T05-01 | 模型选定的事实来自本次范围，摘要保留原值、单位和性质。 | 报告内容与依据可核对。 |
-| T05-02 | 候选 ID 越界或重复时返回 502，缺可核验事实或得到合法空数组时返回 422。 | 核对摘要来源和已核验事实的边界。 |
+| T05-01 | 启用 AI 摘要受理返回 `202`，异步完成后选定的事实来自本次范围，摘要保留原值、单位和性质。 | 报告内容与依据可核对。 |
+| T05-02 | 受理前缺可核验事实同步返回 `422`；异步执行期候选 ID 越界、重复或模型返回空数组时，报告 `state_code = 'FAILED'` 并记录诊断 `failure_reason`，通过 `GET /api/v1/reports/{reportId}` 可查。 | 核对摘要来源和失败语义一致性。 |
 | T05-03 | 读取同一已保存报告，检查 Word、PDF、Excel 中的摘要与事实依据。 | 核验既有导出格式及一致性。 |
-| T05-04 | 常规报告的模型调用次数为零；摘要模式仅使用已获授权配置，配置不可用时反馈依赖错误。 | 核对报告编制条件和输出真实性。 |
+| T05-04 | 常规报告同步返回 `201` 且模型调用次数为零；摘要模式受理前无可用配置同步返回 `503`，异步执行超时/模型故障将报告置为 `FAILED` 并记录原因。 | 核对报告编制条件和输出真实性。 |
 
 ## 6. T-06 课程更新建议草稿
 
@@ -819,9 +828,9 @@ analysis_report.basis 保存所用统计范围及事实出处，report_content �
 
 ### 6.1 调用时机与职责
 
-教师通过 `GET /api/v1/courses/{courseId}` 查看现有课程和知识技能点，结合产业依据编写建议，再通过 `POST /api/v1/course-update-submissions` 提交。专业负责人通过 `PUT /api/v1/course-update-submissions/{submissionId}/review` 审批，课程内容生效沿用独立的版本更新流程。 [课程及提交审批接口](./plan.md?plain=1#L264)
+教师通过 `GET /api/v1/courses/{courseId}` 查看现有课程和知识技能点，结合产业依据编写建议，再通过 `POST /api/v1/course-update-submissions` 提交。专业负责人通过 `PUT /api/v1/course-update-submissions/{submissionId}/review` 审批，课程内容生效沿用独立的版本更新流程。 [plan.md](./plan.md#核心-restful-api-路由骨架)
 
-自动草稿默认关闭。课程或知识技能点草稿获准启用后，由 `curriculum-service` 在教师提交前组织有权限的资料，由 `data-service` 提供与课程相关的核验依据，由 `ai-service` 调用模型。`curriculum-service` 校验草稿及引用，供教师核阅和编辑。专业方向分支供模板评审，正式专业调整继续使用现有建议及审阅接口。 [专业调整接口](./plan.md?plain=1#L259)
+自动草稿默认关闭。课程或知识技能点草稿获准启用后，由 `curriculum-service` 在教师提交前组织有权限的资料，由 `data-service` 提供与课程相关的核验依据，由 `ai-service` 调用模型。`curriculum-service` 校验草稿及引用，供教师核阅和编辑。专业方向分支供模板评审，正式专业调整继续使用现有建议及审阅接口。 [plan.md](./plan.md#核心-restful-api-路由骨架)
 
 ### 6.2 输入
 
@@ -833,7 +842,7 @@ analysis_report.basis 保存所用统计范围及事实出处，report_content �
 | program | object | 请求评审专业方向时必填。含项目中已存在且获授权的 programId。 |
 | evidence | array<object> | 必填。每项含本次唯一的 evidenceId、kind（教学或产业）、text，以及针对某课程、点位或专业时的 targetId。必要的可比指标另含 metricKey、value、unit、scope、period。后端保留真实来源与对象的对应关系。 |
 
-教学证据来自当前版本或经核对的课程体系材料，标明对应的课程、点位或专业。产业证据来自已治理的技能统计、岗位原文及标准标签；可选用同范围、有出处的预测结果并明确其为预测。统计范围以已核验的查询条件为准，原文及出处通过技能分析和发布来源接口核对。模型只接收与本次目的相关且获授权的证据。 [技能分析与来源接口](./plan.md?plain=1#L247)
+教学证据来自当前版本或经核对的课程体系材料，标明对应的课程、点位或专业。产业证据来自已治理的技能统计、岗位原文及标准标签；可选用同范围、有出处的预测结果并明确其为预测。统计范围以已核验的查询条件为准，原文及出处通过技能分析和发布来源接口核对。模型只接收与本次目的相关且获授权的证据。 [plan.md](./plan.md#核心-restful-api-路由骨架)
 
 ### 6.3 模型提示词正文
 
@@ -1026,7 +1035,7 @@ title 和 desc 写具体调整及业务理由，避免复述数值，由系统�
 | title、desc | 教师核阅和编辑后，经 `CourseUpdateSubmissionRequest.proposalContent` 提交到 `course_update_submission.proposal_content`。专业方向仍由人工按 `ProgramAdjustmentRequest.suggestion` 与既有配套项目契约记录。 |
 | accordingTo | 草稿引用解析为本次证据清单对应的原始依据。正式课程建议中的依据由教师在文本中核对，专业调整依据复用 `ProgramAdjustmentRequest.evidenceRefs`。 |
 
-`course.current_revision_id` 用于核对 `course_revision.content` 和知识技能点。模板版本、实际模型配置和调用结果沿用第 0.4 节。正式提交、审批和课程生效沿用独立记录及接口。 课程版本与提交表见项目内部 `db-design.md` · [教学 DTO](./plan.md?plain=1#L292)
+`course.current_revision_id` 用于核对 `course_revision.content` 和知识技能点。模板版本、实际模型配置和调用结果沿用第 0.4 节。正式提交、审批和课程生效沿用独立记录及接口。 `db-design.md`（项目内部文档） · [plan.md](./plan.md#核心-dto-与异常契约)
 
 ### 6.7 验收与回归
 
@@ -1061,7 +1070,7 @@ title 和 desc 写具体调整及业务理由，避免复述数值，由系统�
 | T-01 抽取与空结果 | 描述非空后发起调用。标题须有明确要求语境才可引用。合法空结果记录审计后返回 201 和原有有效标签。 | 配置版本和正式标签信息通过现有 DTO 映射。按 plan.md 验证审计写入、重复投递和故障回执。 |
 | T-01 与 T-02 词典和审计 | 按第 2 节匹配及人工确认，模板版本、调用结果和校正操作复用 audit_event。 | 类别、有效状态、审计和错误码取项目登记值。超时、容量、重试从获准运行配置取值，缺配置时明确反馈。 |
 | T-03 导入映射 | 当前 CnOpenData 样本按第 3.2 节映射。批次通过 JobView 反馈字段冲突及数据条件。 | 新来源使用经人工核对的来源模板。 |
-| T-04 预测与回测 | 朴素法作为工程基线，按时间留出真实观测并计算同口径 MAE。 | 学校确认正式验收数据覆盖、预测周期与指标口径、合格阈值及预警规则后执行 AC-05。 |
+| T-04 预测与回测 | `LINEAR_TREND` / `MOVING_AVG_3` 默认基线（`NAIVE` 作对照），按月聚合并按时间留出真实观测计算同口径 MAE。 | 按已冻结可配置默认口径（相对上个有效观测月 ±20% 预警、最小 3 个有效观测月）执行 AC-05，可在智联 2024 长三角 5 个有效观测月（`2024-05-09`～`2024-09-28`）直接验证。 |
 | T-05 报告摘要 | 获准启用时，从同一报告范围的已核验事实中选择并按原句生成摘要。报告保存和导出复用既有接口。 | 摘要模式使用获授权的模型配置版本。 |
 | T-06 课程建议草稿 | 现有流程由教师依据课程资料和授权产业证据编写并提交。 | 自动草稿在项目批准提交前入口、使用权限及模型配置后启用。 |
 
@@ -1076,7 +1085,7 @@ title 和 desc 写具体调整及业务理由，避免复述数值，由系统�
 
 ## 附录 A 企业主营业务初筛参考
 
-附件中的四类标签用于评审企业主营活动初筛。软件和信息技术服务业的数据纳入仍由 `data-service` 核对已验证的企业行业分类、可追溯的原始行业资料或已确认边界的数据源。`aiFlag` 是本模板的临时参考结果，项目正式行业字段和主题统计沿用方案中的筛选条件。 [产业范围与核对规则](./plan.md?plain=1#L98)
+附件中的四类标签用于评审企业主营活动初筛。软件和信息技术服务业的数据纳入仍由 `data-service` 核对已验证的企业行业分类、可追溯的原始行业资料或已确认边界的数据源。`aiFlag` 是本模板的临时参考结果，项目正式行业字段和主题统计沿用方案中的筛选条件。 [plan.md](./plan.md#数据范围与接入)
 
 ### A.1 输入与验证
 
