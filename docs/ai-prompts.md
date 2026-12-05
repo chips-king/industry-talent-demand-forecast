@@ -6,7 +6,7 @@
 | 文档日期与状态 | 2026-12-01，已收敛评审稿 |
 | 本轮范围 | T-01 至 T-06。T-04 包含预测基线与回测规则，T-06 为启用前评审模板。 |
 | 版本 | T-03 和 T-06 的拟定模板版本为 1.1.0，其余模板为 1.0.0。 |
-| 项目依据 | [spec.md](./spec.md)、[plan.md](./plan.md)、`db-design.md`（项目内部文档） |
+| 项目依据 | [spec.md](./spec.md)、[plan.md](./plan.md)、[db-design.md](./db-design.md) |
 | 结构参考 | [TalentInsight 的通用约定与模板编排](https://github.com/HaoDev203/TalentInsight/blob/main/SDD/ai-prompts.md#L10-L271)。附件 forcast_promt.md 中的字段匹配、教学建议和企业判断模板。 |
 
 本文定义模型调用时机、提示词、输入输出与后端校验。业务义务以项目规格为依据，服务与接口以技术方案为依据，落库字段以数据库设计为依据。各项首期可配置口径均已在 `spec.md` 与 `plan.md` 中冻结默认值，并可通过 `user_db.system_config` 调整。
@@ -41,7 +41,7 @@ T-01 支持单条同步抽取（`POST /api/v1/postings/{postingId}/skill-extract
 
 复用 `user_db.audit_event`。操作类型、目标、结果、时间和已识别操作者使用已有字段。`detail` 保存结构化诊断信息，包含 `requestId`、`postingId`、模板编号及版本、请求与实际模型配置版本、结果、耗时及适用的错误码。依赖未完成调用且无法核对实际配置版本时，实际版本记为空。日志与审计以必要诊断信息为限，证据仍按现有发布来源和正式标签字段核验。
 
-T-01、T-02、启用时的 T-03 和 T-05，以及后续标签校正分别记录实际行为。T-04 的实际配置及执行结果以预测任务记录为依据。T-06 只在有获授权的调用入口时按本节记录。跨服务审计通过 RocketMQ 审计 Topic 投递（重要操作可同步回退调用内部接口），并由 `user_db.audit_event` 的 `(source_service, source_event_id)` 唯一键幂等去重。 [plan.md](./plan.md#跨服务审计与请求幂等) · `db-design.md`（项目内部文档）
+T-01、T-02、启用时的 T-03 和 T-05，以及后续标签校正分别记录实际行为。T-04 的实际配置及执行结果以预测任务记录为依据。T-06 只在有获授权的调用入口时按本节记录。跨服务审计通过 RocketMQ 审计 Topic 投递（重要操作可同步回退调用内部接口），并由 `user_db.audit_event` 的 `(source_service, source_event_id)` 唯一键幂等去重。 [plan.md](./plan.md#跨服务审计与请求幂等) · [db-design.md](./db-design.md#table-06-user_dbaudit_event)
 
 ## 1. T-01 岗位技能抽取
 
@@ -261,7 +261,7 @@ ErrorView 使用 errorCode、message、requestId 及适用的 details。调用�
 | 标签状态 | 由后端按现有治理规则维护 posting_skill.state_code，保持发布与技能唯一关联。 |
 | 本次运行及模板版本 | 复用 user_db.audit_event.detail，按第 0.4 节记录。 |
 
-正式标签写入仍使用 data_db 本地事务，跨服务审计通过 RocketMQ 异步投递去重处理。已有审计字段用于运行追溯，原文引文用于复核正式标签。 `db-design.md`（项目内部文档）
+正式标签写入仍使用 data_db 本地事务，跨服务审计通过 RocketMQ 异步投递去重处理。已有审计字段用于运行追溯，原文引文用于复核正式标签。 [db-design.md](./db-design.md#table-24-data_dbposting_skill)
 
 ### 1.7 验收与回归
 
@@ -500,7 +500,7 @@ suggestedSkillId 是一个候选字符串 ID 或 null，reason 是非空字符�
 | `招聘发布日期`（Excel 序列整数如 `45456`） | 按 `1899-12-30` 基准日解析为 ISO 日期 `published_date`（`2024-06-13`）。 |
 | 空值全空列（`工作区域`、`招聘人数`、`公司地点`、`工作地点`、`招聘结束日期`、`招聘结束年份`） | 按可空字段或 `source_record.raw_fields` 留痕处理，不阻塞业务行导入。 |
 
-其他已登记的列沿用来源模板。未知原字段在来源授权允许时保存在 `source_record.raw_fields`。 `db-design.md`（项目内部文档）
+其他已登记的列沿用来源模板。未知原字段在来源授权允许时保存在 `source_record.raw_fields`。 [db-design.md](./db-design.md#table-18-data_dbrecruitment_posting)
 
 ### 3.3 模型提示词正文
 
@@ -645,7 +645,7 @@ matchType、reason。是否采用、导入状态和业务行能否入库由 data
 
 ### 3.6 数据映射与版本追溯
 
-`sourceIndex` 与 `sourceHeader` 用于确认物理列和原表头。`targetField`、`targetFieldName` 对应已确认来源模板的目标字段和说明。`matchType`、`reason` 汇总到现有批次反馈和必要的调用诊断。批次使用 `ingestion_batch.input_ref`、`result_code` 追溯输入与结果；确认并入库后通过 `source_record.origin_ref`、`raw_fields` 核对原始出处和字段。模板版本和实际模型配置版本沿用第 0.4 节。 `db-design.md`（项目内部文档）
+`sourceIndex` 与 `sourceHeader` 用于确认物理列和原表头。`targetField`、`targetFieldName` 对应已确认来源模板的目标字段和说明。`matchType`、`reason` 汇总到现有批次反馈和必要的调用诊断。批次使用 `ingestion_batch.input_ref`、`result_code` 追溯输入与结果；确认并入库后通过 `source_record.origin_ref`、`raw_fields` 核对原始出处和字段。模板版本和实际模型配置版本沿用第 0.4 节。 [db-design.md](./db-design.md#table-14-data_dbsource_record)
 
 ### 3.7 验收与回归
 
@@ -700,7 +700,7 @@ matchType、reason。是否采用、导入状态和业务行能否入库由 data
 
 ### 4.6 数据映射与版本追溯
 
-forecast_run 记录 model_config_version_id、input_scope 和 result_code。forecast_result 使用对应维度标识、period_start、period_end、metric_code、metric_value、rank_no、alert_code 和 alert_basis。dimension_key 由后端按已确认维度计算。forecast_evaluation 保存实际评估指标和 basis。 `db-design.md`（项目内部文档）
+forecast_run 记录 model_config_version_id、input_scope 和 result_code。forecast_result 使用对应维度标识、period_start、period_end、metric_code、metric_value、rank_no、alert_code 和 alert_basis。dimension_key 由后端按已确认维度计算。forecast_evaluation 保存实际评估指标和 basis。 [db-design.md](./db-design.md#table-25-data_dbforecast_run)
 
 ### 4.7 验收与回归
 
@@ -811,7 +811,7 @@ facts 是报告范围内的事实列表。factId 由调用端提供，statement 
 
 ### 5.6 数据映射与版本追溯
 
-analysis_report.basis 保存所用统计范围及事实出处，report_content 保存已核验的报告正文和摘要，state_code 与 failure_reason 记录异步摘要生成状态与失败原因。涉及预测结果时按现有 forecast_run_id 关联。模板版本、实际配置及调用结果沿用 audit_event。导出读取已经保存的报告及依据，复用现有 Word、PDF、Excel 输出能力。 `db-design.md`（项目内部文档）
+analysis_report.basis 保存所用统计范围及事实出处，report_content 保存已核验的报告正文和摘要，state_code 与 failure_reason 记录异步摘要生成状态与失败原因。涉及预测结果时按现有 forecast_run_id 关联。模板版本、实际配置及调用结果沿用 audit_event。导出读取已经保存的报告及依据，复用现有 Word、PDF、Excel 输出能力。 [db-design.md](./db-design.md#table-28-data_dbanalysis_report)
 
 ### 5.7 验收与回归
 
@@ -1035,7 +1035,7 @@ title 和 desc 写具体调整及业务理由，避免复述数值，由系统�
 | title、desc | 教师核阅和编辑后，经 `CourseUpdateSubmissionRequest.proposalContent` 提交到 `course_update_submission.proposal_content`。专业方向仍由人工按 `ProgramAdjustmentRequest.suggestion` 与既有配套项目契约记录。 |
 | accordingTo | 草稿引用解析为本次证据清单对应的原始依据。正式课程建议中的依据由教师在文本中核对，专业调整依据复用 `ProgramAdjustmentRequest.evidenceRefs`。 |
 
-`course.current_revision_id` 用于核对 `course_revision.content` 和知识技能点。模板版本、实际模型配置和调用结果沿用第 0.4 节。正式提交、审批和课程生效沿用独立记录及接口。 `db-design.md`（项目内部文档） · [plan.md](./plan.md#核心-dto-与异常契约)
+`course.current_revision_id` 用于核对 `course_revision.content` 和知识技能点。模板版本、实际模型配置和调用结果沿用第 0.4 节。正式提交、审批和课程生效沿用独立记录及接口。 [db-design.md](./db-design.md#table-33-curriculum_dbcourse) · [plan.md](./plan.md#核心-dto-与异常契约)
 
 ### 6.7 验收与回归
 

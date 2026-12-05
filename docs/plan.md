@@ -6,8 +6,8 @@
 |---|---|
 | 项目 | 南京工业职业技术大学产业数据库与人才需求预测系统 |
 | 日期与状态 | 2026-12-01，已收敛，可进入实施（含可配置的首期默认业务口径） |
-| 需求与数据基线 | [spec.md](./spec.md)、`db-design.md`（项目内部文档） |
-| 治理依据 | [constitution.md](../constitution.md)、[AGENTS.md](../AGENTS.md) |
+| 需求与数据基线 | [spec.md](./spec.md)、[db-design.md](./db-design.md) |
+| 治理依据 | [constitution.md](./constitution.md)、[AGENTS.md](./AGENTS.md) |
 | 项目参考依据 | `docs/requirements/AI实战项目需求.docx`、`docs/prototypes/`、`docs/samples/zhaopin-2024.xlsx`、`docs/samples/cnopendata-sample.xlsx` |
 
 ### Spec 审查结果
@@ -23,7 +23,7 @@
 
 ### 合宪性与关键决策
 
-以 `spec.md` 中的行为、规则和验收为业务依据。服务归属和事务设计沿用 `db-design.md`（项目内部文档）。关键规则集中在领域或应用层，验收测试从 `AC` 派生。若实现必须偏离权威文档，按治理规则先提出影响和待裁决项，经授权更新文档后再恢复实现。
+以 `spec.md` 中的行为、规则和验收为业务依据。服务归属和事务设计沿用 [db-design.md](./db-design.md)。关键规则集中在领域或应用层，验收测试从 `AC` 派生。若实现必须偏离权威文档，按治理规则先提出影响和待裁决项，经授权更新文档后再恢复实现。
 
 | 决策 | 采用方案与取舍 | 来源 |
 |---|---|---|
@@ -32,7 +32,7 @@
 | D-03 所有权与一致性 | 库内使用 InnoDB 事务、唯一约束和外键。业务服务通过归属方校验跨库业务 ID，保持逻辑库边界清晰。 | db-design、REQ-02、REQ-08、REQ-11 |
 | D-04 登录与权限 | 用户服务在 `user_db.user_account` 存储 `BCrypt` 密码摘要并签发标准 JWT（HMAC-SHA256）；**Redis** 保存有效会话标识、撤销状态与角色权限缓存（支持登出、改密踢下线与账号停用即时失效）。网关校验 JWT、剥离客户端伪造头，向业务服务透传经网关签名的内部身份上下文；业务服务可结合 Redis 会话校验与内部共享密钥（Service Token）访问 `user-service` 内部接口。 | 用户确认、REQ-11、AC-11 |
 | D-05 异步与失败语义 | 采集/导入批次、批量技能抽取、人才需求预测、AI 摘要报告均先在 `data_db` 持久化 `QUEUED` 记录，再经 **RocketMQ** 异步派发消费；利用 RocketMQ 内置重试与死信队列处理瞬时异常，任务表维护 `QUEUED / RUNNING / SUCCEEDED / FAILED`、进度统计与真实 `failure_code / failure_reason`。文件导入支持整批重跑（靠 `source_record` 唯一键防重）。 | REQ-01、REQ-04、REQ-05、constitution |
-| D-06 工程目录 | 工程根采用当前项目根，`backend/` 保留五个可独立部署的 Maven 模块，`frontend/` 组织 Vue 3 工程及测试。 | D-01、D-02、当前项目布局 |
+| D-06 工程目录 | 工程根采用当前项目根（`E:/2`），`backend/` 保留五个可独立部署的 Maven 模块，`frontend/` 组织 Vue 3 工程及测试。 | D-01、D-02、当前项目布局 |
 | D-07 跨服务审计 | `data-service` 与 `curriculum-service` 通过 **RocketMQ 审计 Topic**（重要业务操作如归并、审批在 MQ 发送失败时同步回退调用 `user-service` 内部审计接口）投递事件；`user_db.audit_event` 通过 `(source_service, source_event_id)` 唯一约束幂等去重，不再维护业务库 Outbox 表与轮询器。 | REQ-02、REQ-08、REQ-11、AC-11 |
 | D-08 请求防重与幂等 | 受理/提交类写接口统一使用 **Redis `SETNX` + `Idempotency-Key`（默认 TTL 10 分钟）** 拦截网络重试与重复提交；`course_update_submission` 保留 `uk_submission_previous` 唯一约束防止同一退回单重复重提；审批与课程版本生效保持各自独立边界。 | REQ-01、REQ-04、REQ-05、REQ-08、AC-08 |
 
@@ -53,7 +53,7 @@
 
 ### 工程根目录与模块布局
 
-**工程根目录为当前项目根**，构建配置与任务路径使用相对路径：
+**工程根目录为当前项目根**（`E:/2`），构建配置与任务路径使用相对路径：
 
 | 用途 | 根目录相对位置 | 约束 |
 |---|---|---|
@@ -185,7 +185,7 @@ stateDiagram-v2
 | `/data/sources`、`/data/quality` | 数据源登记、采集/导入任务配置与启停、批量导入进度、手工补录、质量分值、台账溯源与归并复核。 | Data Service 封装 API，轮询 `JobView` 进度与失败原因。 |
 | `/analysis/postings`、`/analysis/skills`、`/analysis/forecasts` | 多维招聘明细、统计趋势、单条与批量技能抽取、标签库维护、需求预测任务、排行/预警与 MAE 评估。 | URL 同步筛选条件，ECharts 渲染服务端返回的趋势与关联图表。 |
 | `/teaching/programs`、`/teaching/courses`、`/teaching/projects` | 专业调整建议与年度 ≥4 核对、课程体系与知识技能点、资料授权下载、教师提交与负责人审批、实践项目 5 环节覆盖与下载。 | Teaching Service 维护教学契约与文件下载流处理。 |
-| `/reports`、`/settings/users`、`/settings/params`、`/settings/audit` | 同步/异步分析报告编制与 Word/PDF/Excel 导出；用户/角色与三员权限、关键操作双人复核、系统参数配置、审计查询导出。 | Report / Access / SystemConfig Service 各自封装请求与错误处理。 |
+| `/reports`、`/settings/users`、`/settings/params`、`/settings/models`、`/settings/audit` | 同步/异步分析报告编制与 Word/PDF/Excel 导出；用户/角色与三员权限、关键操作双人复核、系统参数配置、AI 模型与密钥配置（登记/编辑模型能力配置、API Key AES-256-GCM 密文保存与脱敏展示、启停状态切换；供系统管理员与数据分析员使用）、审计查询导出。 | Report / Access / SystemConfig / ModelConfig Service 各自封装请求与错误处理。 |
 
 ### 核心 RESTful API 路由骨架
 
@@ -219,7 +219,7 @@ stateDiagram-v2
 | `/api/v1/posting-analytics` | `GET` | 招聘统计汇总与趋势分析 | `PostingAnalyticsQuery` → `200 PostingAnalyticsView` | 400、401、403、422 | REQ-03 |
 | `/api/v1/postings/{postingId}/sources` | `GET` | 查证发布对应的原始来源记录与出处 | `postingId` → `200 PostingEvidenceView` | 401、403、404 | REQ-02 |
 | `/api/v1/skill-tags`、`/api/v1/skill-tags/{skillId}` | `GET / POST / PUT` | 查询、新增或维护标准技能标签库 | `SkillTagRequest` → `SkillTagView` | 400、401、403、409 | REQ-04 |
-| `/api/v1/model-config-versions` | `GET / POST` | 查询或登记获授权的模型配置版本 | `ModelConfigVersionRequest` → `ModelConfigVersionView` | 400、401、403、409、422 | REQ-04、REQ-05 |
+| `/api/v1/model-config-versions`、`/api/v1/model-config-versions/{id}` | `GET / POST / PUT` | 查询、登记或更新获授权的模型配置版本与加密密钥 | `ModelConfigVersionRequest` / `ModelConfigVersionUpdateRequest`（支持只写 `apiKey` / `clearApiKey`） → `ModelConfigVersionView`（仅返回 `hasApiKey` / `apiKeyMasked`，永不回传明文或密文） | 400、401、403、404、409、422 | REQ-04、REQ-05 |
 | `/api/v1/postings/{postingId}/skill-extractions` | `POST` | 单条岗位发布技能抽取（T-01/T-02） | `SkillExtractionRequest` → `201 PostingSkillsView` | 400、401、403、404、409、422、502、503、504 | REQ-04 |
 | `/api/v1/skill-extraction-jobs`、`/api/v1/skill-extraction-jobs/{jobId}` | `POST / GET` | 受理或查询批量异步岗位技能抽取任务（RocketMQ） | `BatchSkillExtractionRequest` → `202 / 200 JobView` | 400、401、403、409、422 | REQ-04 |
 | `/api/v1/postings/{postingId}/skills/{skillId}` | `PUT` | 人工采纳推荐或校正发布技能关联 | `SkillCorrectionRequest` → `200 PostingSkillsView` | 400、401、403、404、409、422 | REQ-04 |
@@ -254,7 +254,7 @@ stateDiagram-v2
 | `DataSourceRequest`、`IngestionTaskRequest`、`IngestionStartRequest`、`JobView`、`PageView` | 来源含渠道、原始出处、合法使用依据；任务含 `sourceId`、`method`、`scheduleRef`、`stateCode`。`JobView` 统一用于采集批次、批量技能抽取与预测任务，含 `jobId`、`status`（`QUEUED`/`RUNNING`/`SUCCEEDED`/`FAILED`）、`progress`（`totalCount`、`processedCount`、`failedCount`）、`acceptedAt`、`startedAt`、`finishedAt`、`failureCode`、`message`、`requestId`。`PageView` 含 `items`、`nextCursor`、`total`。 |
 | `DashboardOverviewView`、`PostingQuery`、`PostingView`、`PostingEvidenceView`、`PostingAnalyticsQuery`、`PostingAnalyticsView` | `DashboardOverviewView` 返回长三角各省市岗位分布、热门岗位/技能 Top N、月度趋势、学历与薪资区间结构。`PostingQuery` 含 `provinceId`、`cityId`、`enterpriseId`、`standardJobId`、`skillId`、`dateFrom`、`dateTo`、`cursor`（省市同时传入校验归属）。`PostingView` 含 `postingId`、企业、标准岗位、原始岗位名、地点、发布时间，以及结构化 `salaryMin`、`salaryMax`（元/月）、`educationCode`、`experienceCode` 与原始文本。`PostingAnalyticsView` 返回去重汇总、分时段趋势与口径说明。 |
 | `QualityEventQuery`、`QualityEventRequest`、`QualityEventView`、`PostingMergeReviewRequest`、`PostingMergeReviewView` | 质量台账按来源、批次或问题筛选，含 `sourceRecordId`、`postingId`、`precedingEventId`、`ruleCode`、`eventType`、实际 `score`（缺依据时为空）、`basis`、操作人、时间及原始出处。归并请求含 `candidatePostingId`、`targetPostingId`、`decision`、`evidenceRefs`，响应返回 `reviewId`、复核状态与最终目标。 |
-| `SkillTagRequest`、`SkillTagView`、`ModelConfigVersionRequest`、`ModelConfigVersionView`、`SkillExtractionRequest`、`BatchSkillExtractionRequest`、`SkillCorrectionRequest`、`PostingSkillsView`、`SkillAnalyticsQuery`、`SkillAnalyticsView` | `SkillTagView` 含 `skillId`、`skillCode`、`skillName`、`kindCode`、`stateCode`。抽取接口支持单条 `SkillExtractionRequest`（返回 `PostingSkillsView` 含 `skills`、`extractedCount`、`mappingSuggestions`）及批量 `BatchSkillExtractionRequest`（返回 `202 JobView`）。校正含 `desiredState` 与原文 `evidence`。`SkillAnalyticsView` 返回技能热度、趋势与共现关联矩阵。 |
+| `SkillTagRequest`、`SkillTagView`、`ModelConfigVersionRequest`、`ModelConfigVersionUpdateRequest`、`ModelConfigVersionView`、`SkillExtractionRequest`、`BatchSkillExtractionRequest`、`SkillCorrectionRequest`、`PostingSkillsView`、`SkillAnalyticsQuery`、`SkillAnalyticsView` | `SkillTagView` 含 `skillId`、`skillCode`、`skillName`、`kindCode`、`stateCode`。`ModelConfigVersionRequest` 与 `ModelConfigVersionUpdateRequest` 可选传只写字段 `apiKey`（更新时支持 `clearApiKey`；留空保留原密钥），`configRef` 仍严禁明文密钥（`422 PLAINTEXT_SECRET_FORBIDDEN`）；`ModelConfigVersionView` 仅暴露 `hasApiKey` 与 `apiKeyMasked`，永不返回明文或密文。抽取接口支持单条 `SkillExtractionRequest`（返回 `PostingSkillsView` 含 `skills`、`extractedCount`、`mappingSuggestions`）及批量 `BatchSkillExtractionRequest`（返回 `202 JobView`）。校正含 `desiredState` 与原文 `evidence`。`SkillAnalyticsView` 返回技能热度、趋势与共现关联矩阵。 |
 | `ForecastRunRequest`、`ForecastResultsView`、`ForecastEvaluationRequest`、`ForecastEvaluationView`、`ReportRequest`、`ReportView` | `ForecastRunRequest` 含 `modelConfigVersionId`、`inputScope`（含目标时段）。`ForecastResultsView` 返回维度、时段、`metricCode`、`metricValue`、排行及预警（`alertCode`、`alertBasis`）。评估请求与视图记录数据源、指标（如留出 MAE）与依据。`ReportRequest` 含 `reportKind`、`reportYear`、`scope`、`forecastRunId`、`enableAiSummary`；`ReportView` 含 `reportId`、`stateCode`（`QUEUED`/`RUNNING`/`SUCCEEDED`/`FAILED`）、`failureReason`（异步失败时可查）、`title`、`basis`、`reportContent`；导出支持 `Word`、`PDF`、`Excel`（仅 `SUCCEEDED` 态可导出，非终态或失败态返回 `409`）。 |
 | `ProgramAdjustmentRequest`、`ProgramAdjustmentReviewRequest`、`ProgramAdjustmentView`、`CurriculumRegistrationRequest`、`CurriculumView`、`CourseView`、`CourseRevisionRequest`、`CourseRevisionView`、`CourseUpdateSubmissionRequest`、`CourseUpdateReviewRequest`、`CourseUpdateSubmissionView`、`PracticeProjectRequest`、`PracticeProjectView` | `ProgramAdjustmentView` 含 `programId`、`deliveryYear`、`suggestion`、配套 `projectIds` 与审阅状态。`CourseView` 含 `courseId`、当前生效版本、知识技能点与授权可下载资料 `resourceKey`。`CourseUpdateSubmissionRequest` 含 `courseId`、`proposalContent`、`previousSubmissionId`；审批响应独立于课程生效版本。`PracticeProjectView` 含 `programId`、案例内容、工程环节覆盖及资源下载元数据。 |
 
@@ -280,7 +280,7 @@ stateDiagram-v2
 ## 4. 非功能性设计
 
 - **显式失败**：数据不足、归并冲突、越权、审批状态冲突返回结构化 `ErrorView`（400/401/403/404/409/422）；数据库、Redis、RocketMQ、模型 API 异常分别映射为 502/503/504/500 并记录真实上下文，禁止静默吞错。
-- **外部配置**：各服务通过 `application.yml` + Nacos + 环境变量配置 MySQL、Redis、RocketMQ、模型 API 密钥及本地存储路径 `app.storage.local-root`。敏感密钥禁止写入代码库、日志与接口返回。
+- **外部配置与密钥保护**：各服务通过 `application.yml` + Nacos + 环境变量配置 MySQL、Redis、RocketMQ、模型加密主密钥及本地存储路径 `app.storage.local-root`。模型 API Key 可在前端配置并通过 **AES-256-GCM 密文**持久化于 `ai_db.model_config_version.api_key_ciphertext`，加密主密钥由外部环境变量 `APP_LLM_KEY_ENCRYPTION_SECRET` 注入（与数据库严格分离；本地 `application.yml` 仅提供 dev 默认值，生产环境必须通过环境变量/Nacos 覆盖）。敏感密钥明文与密文均严禁写入代码库、`config_ref`、日志与接口返回。
 - **可观测性**：网关统一生成或接续 `X-Request-Id`，日志附带服务名、请求 ID 与关键业务 ID；Spring Boot Actuator `/actuator/health` 暴露服务与依赖健康状态。
 - **定时备份与恢复演练**：运维目录 `ops/backup/` 提供 4 个逻辑库 `mysqldump` 定时备份脚本与本地文件存储目录（`app.storage.local-root`）打包脚本，记录备份时间、覆盖范围、存放位置与校验和；上线前在测试/隔离环境执行恢复演练，核对 4 库及跨库业务引用，并验证登录、招聘来源追溯、课程及实践资源下载等核心路径可用。
 
