@@ -1,0 +1,52 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: ai-service
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/ai_db?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      timeout: 3000ms
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        enabled: ${NACOS_DISCOVERY_ENABLED:true}
+
+mybatis:
+  mapper-locations: classpath*:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+app:
+  security:
+    jwt-secret: ${APP_JWT_SECRET:talent-forecast-dev-jwt-secret-change-in-prod-256bit-minimum}
+    gateway-signing-secret: ${APP_GATEWAY_SIGNING_SECRET:talent-forecast-dev-gateway-hmac-secret-change-in-prod}
+    internal-token: ${APP_INTERNAL_TOKEN:talent-forecast-dev-internal-token-change-in-prod}
+  llm:
+    connect-timeout-ms: ${APP_LLM_CONNECT_TIMEOUT_MS:3000}
+    read-timeout-ms: ${APP_LLM_READ_TIMEOUT_MS:10000}
+    default-base-url: ${APP_LLM_BASE_URL:http://127.0.0.1:11434}
+    api-key: ${APP_LLM_API_KEY:}
+    encryption-key: ${APP_LLM_KEY_ENCRYPTION_SECRET:talent-forecast-dev-llm-kek-change-in-prod-256bit-minimum}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{requestId}] %logger{36} - %msg%n"

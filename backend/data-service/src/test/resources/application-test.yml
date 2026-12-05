@@ -1,0 +1,13 @@
+spring:
+  cloud:
+    nacos:
+      discovery:
+        enabled: false
+
+app:
+  rocketmq:
+    enabled: false
+  scheduling:
+    enabled: false
+  storage:
+    local-root: ${java.io.tmpdir}/talent-forecast-data-test-storage

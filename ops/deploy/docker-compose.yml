@@ -1,0 +1,53 @@
+services:
+  nacos:
+    container_name: talent-nacos
+    image: nacos/nacos-server:latest
+    pull_policy: never
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+      - "18080:8080"
+    environment:
+      MODE: standalone
+      TIME_ZONE: Asia/Shanghai
+      JVM_XMS: 256m
+      JVM_XMX: 512m
+      JVM_XMN: 128m
+      NACOS_AUTH_ENABLE: ${NACOS_AUTH_ENABLE:-false}
+      NACOS_AUTH_TOKEN: ${NACOS_AUTH_TOKEN:-TalentForecastLocalDevToken0123456789ABCDEF=}
+      NACOS_AUTH_IDENTITY_KEY: ${NACOS_AUTH_IDENTITY_KEY:-serverIdentity}
+      NACOS_AUTH_IDENTITY_VALUE: ${NACOS_AUTH_IDENTITY_VALUE:-security}
+    networks:
+      - talent-net
+
+  rmq-namesrv:
+    container_name: talent-rmq-namesrv
+    image: apache/rocketmq:5.3.1
+    command: sh mqnamesrv
+    ports:
+      - "9876:9876"
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx512m -Xmn128m"
+    networks:
+      - talent-net
+
+  rmq-broker:
+    container_name: talent-rmq-broker
+    image: apache/rocketmq:5.3.1
+    depends_on:
+      - rmq-namesrv
+    command: sh mqbroker -n rmq-namesrv:9876 -c /etc/rocketmq/broker.conf
+    ports:
+      - "10911:10911"
+      - "10909:10909"
+      - "10912:10912"
+    volumes:
+      - ./rocketmq/broker.conf:/etc/rocketmq/broker.conf:ro
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx512m -Xmn128m"
+    networks:
+      - talent-net
+
+networks:
+  talent-net:
+    driver: bridge

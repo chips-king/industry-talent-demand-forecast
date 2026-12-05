@@ -1,0 +1,70 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: data-service
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/data_db?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      timeout: 3000ms
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        enabled: ${NACOS_DISCOVERY_ENABLED:true}
+
+mybatis:
+  mapper-locations: classpath*:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAME_SERVER:127.0.0.1:9876}
+  producer:
+    group: data-service-producer
+
+app:
+  security:
+    jwt-secret: ${APP_JWT_SECRET:talent-forecast-dev-jwt-secret-change-in-prod-256bit-minimum}
+    gateway-signing-secret: ${APP_GATEWAY_SIGNING_SECRET:talent-forecast-dev-gateway-hmac-secret-change-in-prod}
+    internal-token: ${APP_INTERNAL_TOKEN:talent-forecast-dev-internal-token-change-in-prod}
+  storage:
+    local-root: ${APP_STORAGE_LOCAL_ROOT:./storage}
+  rocketmq:
+    enabled: ${APP_ROCKETMQ_ENABLED:true}
+    ingestion-topic: ${APP_INGESTION_TOPIC:talent-ingestion-batches}
+    skill-extraction-topic: ${APP_SKILL_EXTRACTION_TOPIC:talent-skill-extraction-jobs}
+    forecast-topic: ${APP_FORECAST_TOPIC:talent-forecast-runs}
+    report-topic: ${APP_REPORT_TOPIC:talent-report-jobs}
+    audit-topic: ${APP_AUDIT_TOPIC:talent-audit-events}
+  user-service:
+    base-url: ${APP_USER_SERVICE_URL:http://127.0.0.1:8081}
+  ai-service:
+    base-url: ${APP_AI_SERVICE_URL:http://127.0.0.1:8082}
+  audit:
+    strict-empty-skill-audit: ${APP_STRICT_EMPTY_SKILL_AUDIT:false}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{requestId}] %logger{36} - %msg%n"

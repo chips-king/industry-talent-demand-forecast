@@ -47,6 +47,8 @@ secrets/
 /data/local/
 /data/raw/
 /backups/
+/ops/backup/snapshots/
+/backend/storage/
 /dumps/
 *.dump
 *.sql.bak

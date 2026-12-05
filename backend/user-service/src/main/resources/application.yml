@@ -1,0 +1,57 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: user-service
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/user_db?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      timeout: 3000ms
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        enabled: ${NACOS_DISCOVERY_ENABLED:true}
+
+mybatis:
+  mapper-locations: classpath*:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{requestId}] %logger{36} - %msg%n"
+
+app:
+  security:
+    jwt-secret: ${APP_JWT_SECRET:talent-forecast-dev-jwt-secret-change-in-prod-256bit-minimum}
+    jwt-ttl-seconds: ${APP_JWT_TTL_SECONDS:86400}
+    gateway-signing-secret: ${APP_GATEWAY_SIGNING_SECRET:talent-forecast-dev-gateway-hmac-secret-change-in-prod}
+    internal-token: ${APP_INTERNAL_TOKEN:talent-forecast-dev-internal-token-change-in-prod}
+  bootstrap:
+    admin-account-key: ${APP_BOOTSTRAP_ADMIN_KEY:}
+    admin-password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}
+    admin-display-name: ${APP_BOOTSTRAP_ADMIN_NAME:系统管理员}
+  rocketmq:
+    audit-topic: ${APP_AUDIT_TOPIC:talent-audit-events}
+    consumer-enabled: ${APP_ROCKETMQ_CONSUMER_ENABLED:true}
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAME_SERVER:127.0.0.1:9876}

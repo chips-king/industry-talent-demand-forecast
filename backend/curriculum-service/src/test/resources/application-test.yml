@@ -1,0 +1,11 @@
+spring:
+  cloud:
+    nacos:
+      discovery:
+        enabled: false
+
+app:
+  rocketmq:
+    enabled: false
+  storage:
+    local-root: ${java.io.tmpdir}/talent-forecast-curriculum-test-storage

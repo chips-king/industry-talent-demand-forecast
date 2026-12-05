@@ -1,0 +1,9 @@
+spring:
+  cloud:
+    nacos:
+      discovery:
+        enabled: false
+
+app:
+  rocketmq:
+    consumer-enabled: false
