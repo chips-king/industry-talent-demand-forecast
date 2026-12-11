@@ -9,6 +9,7 @@ import {
   type StageCoverageView
 } from '@/api/teaching';
 import { useAuthStore } from '@/stores/auth';
+import { formatStageCode } from '@/utils/labels';
 import { formatApiError, triggerBlobDownload } from '@/utils/ui';
 
 const router = inject(routerKey, null);
@@ -155,7 +156,7 @@ defineExpose({
     <el-card shadow="never" class="mb-16" data-testid="stage-coverage">
       <template #header>
         <div class="card-header">
-          <span>SCN-03 软件工程全环节覆盖核查（默认 5 环节）</span>
+          <span>软件工程全环节覆盖核查（默认 5 环节）</span>
           <div class="toolbar">
             <el-tag v-if="stageCoverage" :type="stageCoverage.allStagesCovered ? 'success' : 'warning'" size="small">
               已覆盖 {{ stageCoverage.coveredStageCount }} / {{ stageCoverage.requiredStageCount }} 环节
@@ -173,7 +174,7 @@ defineExpose({
 
       <div v-if="stageCoverage" class="stage-grid">
         <div v-for="st in stageCoverage.requiredStages" :key="st.stageCode" class="stage-item">
-          <div class="stage-name">{{ st.stageName }} ({{ st.stageCode }})</div>
+          <div class="stage-name" :title="st.stageCode">{{ st.stageName }}</div>
           <el-tag :type="st.covered ? 'success' : 'danger'" size="small">
             {{ st.covered ? `已覆盖 (${st.projectCount} 项)` : '缺口（待补）' }}
           </el-tag>
@@ -213,7 +214,9 @@ defineExpose({
         </el-table-column>
         <el-table-column label="覆盖环节" min-width="190">
           <template #default="{ row }">
-            <el-tag v-for="sc in row.stageCodes" :key="sc" size="small" class="mr-4">{{ sc }}</el-tag>
+            <el-tag v-for="sc in row.stageCodes" :key="sc" size="small" class="mr-4" :title="sc">
+              {{ formatStageCode(sc) }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column label="授权资源下载" min-width="190">

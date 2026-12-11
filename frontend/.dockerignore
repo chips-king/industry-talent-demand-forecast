@@ -1,0 +1,57 @@
+# Version control
+.git
+**/.git
+
+# Dependencies and build outputs
+node_modules/
+**/node_modules/
+dist/
+dist-ssr/
+build/
+.output/
+.nuxt/
+.vite/
+.cache/
+coverage/
+*.tsbuildinfo
+
+# Test files and test reports (not needed for production image build)
+tests/
+playwright.config.ts
+playwright-report/
+test-results/
+
+# Local environment files and secrets
+.env
+.env.*
+!.env.example
+.envrc
+*.key
+*.pem
+
+# Container definitions (keep nginx.conf included for COPY into runtime stage)
+Dockerfile*
+.dockerignore
+docker-compose*.yml
+docker-compose*.yaml
+
+# IDE, OS, logs, and temporary files
+.idea/
+**/.idea/
+*.iml
+.vscode/
+**/.vscode/
+logs/
+**/logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+*.tmp
+*.bak
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini

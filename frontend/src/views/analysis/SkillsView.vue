@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { routeLocationKey, routerKey } from 'vue-router';
+import * as echarts from 'echarts';
 import {
   correctPostingSkill,
   createSkillTag,
@@ -18,6 +19,7 @@ import {
 } from '@/api/analytics';
 import { ApiError, type JobView } from '@/api/types/common';
 import { useAuthStore } from '@/stores/auth';
+import { formatSkillKindCode, formatStateCode } from '@/utils/labels';
 
 const authStore = useAuthStore();
 const route = inject(routeLocationKey, null);
@@ -49,6 +51,8 @@ const extractForm = reactive({
   useModel: true
 });
 
+const trendChartRef = ref<HTMLElement | null>(null);
+let trendChart: echarts.ECharts | null = null;
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
 
 function formatErr(err: unknown): string {
@@ -56,6 +60,58 @@ function formatErr(err: unknown): string {
     return err.requestId ? `${err.message} (requestId: ${err.requestId})` : err.message;
   }
   return err instanceof Error ? err.message : '操作失败';
+}
+
+function resizeTrendChart(): void {
+  trendChart?.resize();
+}
+
+function renderTrendChart(): void {
+  const trends = skillAnalytics.value?.monthlySkillTrends ?? [];
+  if (!trendChartRef.value || trends.length === 0) {
+    trendChart?.dispose();
+    trendChart = null;
+    return;
+  }
+
+  const months = Array.from(new Set(trends.map((item) => item.month))).sort();
+  const totalsBySkill = new Map<string, { skillName: string; total: number }>();
+  for (const item of trends) {
+    const cur = totalsBySkill.get(item.skillId) ?? { skillName: item.skillName, total: 0 };
+    cur.total += item.postingCount;
+    totalsBySkill.set(item.skillId, cur);
+  }
+  const topSkillIds = Array.from(totalsBySkill.entries())
+    .sort((a, b) => b[1].total - a[1].total)
+    .slice(0, 5)
+    .map(([skillId]) => skillId);
+
+  const series = topSkillIds.map((skillId) => {
+    const skillName = totalsBySkill.get(skillId)?.skillName ?? skillId;
+    const byMonth = new Map(
+      trends.filter((t) => t.skillId === skillId).map((t) => [t.month, t.postingCount])
+    );
+    return {
+      name: skillName,
+      type: 'line',
+      smooth: true,
+      data: months.map((m) => byMonth.get(m) ?? 0)
+    };
+  });
+
+  trendChart = trendChart ?? echarts.init(trendChartRef.value);
+  trendChart.setOption(
+    {
+      tooltip: { trigger: 'axis' },
+      legend: { top: 0, type: 'scroll' },
+      grid: { left: 16, right: 16, top: 36, bottom: 24, containLabel: true },
+      xAxis: { type: 'category', data: months },
+      yAxis: { type: 'value', name: '岗位数' },
+      series
+    },
+    true
+  );
+  requestAnimationFrame(() => resizeTrendChart());
 }
 
 async function loadAll(): Promise<void> {
@@ -76,6 +132,8 @@ async function loadAll(): Promise<void> {
     if (!extractForm.modelConfigVersionId && modelList.length > 0) {
       extractForm.modelConfigVersionId = modelList[0].modelConfigVersionId;
     }
+    await nextTick();
+    renderTrendChart();
   } catch (err) {
     errorText.value = formatErr(err);
   } finally {
@@ -171,6 +229,7 @@ function schedulePoll(jobId: string): void {
 }
 
 onMounted(() => {
+  window.addEventListener('resize', resizeTrendChart);
   const qSkillId = typeof route?.query?.skillId === 'string' ? route.query.skillId.trim() : '';
   if (qSkillId) {
     focusedSkillId.value = qSkillId;
@@ -179,7 +238,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', resizeTrendChart);
   if (pollTimer) clearTimeout(pollTimer);
+  trendChart?.dispose();
 });
 
 defineExpose({
@@ -210,7 +271,7 @@ defineExpose({
     <el-row :gutter="16" class="mb-16">
       <el-col :span="12">
         <el-card shadow="never">
-          <template #header><span>单条抽取（T-01/T-02）与批量异步任务</span></template>
+          <template #header><span>单条技能抽取与批量异步任务</span></template>
           <el-form label-width="105px" size="small">
             <el-form-item label="岗位发布 ID"><el-input v-model="extractForm.postingId" placeholder="单条抽取必填" /></el-form-item>
             <el-form-item label="模型配置版本">
@@ -229,18 +290,18 @@ defineExpose({
               </div>
             </el-form-item>
             <el-form-item label="调用 LLM 模型"><el-switch v-model="extractForm.useModel" /></el-form-item>
-            <el-button type="primary" size="small" @click="runSingleExtraction">单条技能抽取</el-button>
+            <el-button type="primary" size="small" data-testid="skill-extract-single-btn" @click="runSingleExtraction">单条技能抽取</el-button>
             <el-button size="small" @click="startBatchJob">启动批量异步抽取</el-button>
           </el-form>
-          <div v-if="batchJob" class="job-box">
-            批量任务 #{{ batchJob.jobId }}：{{ batchJob.status }}（{{ batchJob.progress.processedCount }} / {{ batchJob.progress.totalCount }}）
+          <div v-if="batchJob" class="job-box" :title="batchJob.status">
+            批量任务 #{{ batchJob.jobId }}：{{ formatStateCode(batchJob.status) }}（{{ batchJob.progress.processedCount }} / {{ batchJob.progress.totalCount }}）
           </div>
         </el-card>
       </el-col>
 
       <el-col :span="12">
         <el-card shadow="never">
-          <template #header><span>标准化技能标签库（skill_tag）</span></template>
+          <template #header><span>标准化技能标签库</span></template>
           <div class="inline-form mb-12">
             <el-input v-model="newTag.skillCode" placeholder="编码" size="small" style="width: 100px" />
             <el-input v-model="newTag.skillName" placeholder="技能名称" size="small" style="width: 130px" />
@@ -249,24 +310,44 @@ defineExpose({
               <el-option label="开发工具" value="DEV_TOOL" />
               <el-option label="工程能力" value="ENGINEERING_ABILITY" />
             </el-select>
-            <el-button type="primary" size="small" @click="handleCreateTag">新增</el-button>
+            <el-button type="primary" size="small" data-testid="skill-tag-create-btn" @click="handleCreateTag">新增</el-button>
           </div>
           <el-table :data="displayedTags" v-loading="loading" size="small" max-height="200">
             <el-table-column prop="skillId" label="ID" width="60" />
             <el-table-column prop="skillName" label="技能名称" />
-            <el-table-column prop="kindCode" label="类别" width="145" />
-            <el-table-column prop="stateCode" label="状态" width="85" />
+            <el-table-column label="类别" width="120">
+              <template #default="{ row }">
+                <span :title="row.kindCode">{{ formatSkillKindCode(row.kindCode) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="状态" width="80">
+              <template #default="{ row }">
+                <el-tag :type="row.stateCode === 'ACTIVE' ? 'success' : 'info'" size="small" :title="row.stateCode">
+                  {{ formatStateCode(row.stateCode) }}
+                </el-tag>
+              </template>
+            </el-table-column>
           </el-table>
         </el-card>
       </el-col>
     </el-row>
 
     <el-card v-if="extractionResult" shadow="never" class="mb-16">
-      <template #header><span>抽取结果与 T-02 待核对建议（发布 #{{ extractionResult.postingId }}）</span></template>
+      <template #header><span>抽取结果与待人工核对建议（发布 #{{ extractionResult.postingId }}）</span></template>
       <el-table :data="extractionResult.skills" size="small" class="mb-12">
         <el-table-column prop="skillName" label="正式标签" width="140" />
-        <el-table-column prop="category" label="类别" width="100" />
-        <el-table-column prop="stateCode" label="状态" width="145" />
+        <el-table-column label="类别" width="110">
+          <template #default="{ row }">
+            <span :title="row.category">{{ formatSkillKindCode(row.category) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="115">
+          <template #default="{ row }">
+            <el-tag :type="row.stateCode === 'MANUAL_CONFIRMED' ? 'success' : row.stateCode === 'MANUAL_REJECTED' ? 'danger' : 'info'" size="small" :title="row.stateCode">
+              {{ formatStateCode(row.stateCode) }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="evidence" label="逐字原文证据" />
       </el-table>
       <el-table v-if="extractionResult.mappingSuggestions.length" :data="extractionResult.mappingSuggestions" size="small">
@@ -284,14 +365,53 @@ defineExpose({
       </el-table>
     </el-card>
 
-    <el-card v-if="skillAnalytics" shadow="never">
-      <template #header><span>技能热度排行与共现分析（已标定岗位：{{ skillAnalytics.totalTaggedPostings }}）</span></template>
-      <el-table :data="skillAnalytics.topSkills" size="small">
-        <el-table-column prop="skillName" label="技能标签" />
-        <el-table-column prop="kindCode" label="类别" width="150" />
-        <el-table-column prop="postingCount" label="去重岗位数" width="120" />
-      </el-table>
-    </el-card>
+    <template v-if="skillAnalytics">
+      <el-row :gutter="16" class="mb-16">
+        <el-col :span="14">
+          <el-card shadow="never">
+            <template #header><span>技能月度热度趋势（前 5 技能）</span></template>
+            <div v-if="skillAnalytics.monthlySkillTrends.length" ref="trendChartRef" data-testid="skill-trend-chart" class="chart-box" />
+            <el-empty v-else data-testid="skill-trend-empty" description="暂无月度技能趋势数据" :image-size="60" />
+          </el-card>
+        </el-col>
+        <el-col :span="10">
+          <el-card shadow="never">
+            <template #header><span>技能共现关联分析</span></template>
+            <el-table
+              v-if="skillAnalytics.coOccurrences.length"
+              :data="skillAnalytics.coOccurrences"
+              data-testid="skill-cooccurrence-table"
+              size="small"
+              max-height="240"
+              stripe
+            >
+              <el-table-column prop="skillNameA" label="技能 A" min-width="110" show-overflow-tooltip />
+              <el-table-column prop="skillNameB" label="技能 B" min-width="110" show-overflow-tooltip />
+              <el-table-column prop="coCount" label="共现岗位数" width="95" />
+            </el-table>
+            <el-empty v-else data-testid="skill-cooccurrence-empty" description="暂无技能共现记录" :image-size="60" />
+          </el-card>
+        </el-col>
+      </el-row>
+
+      <el-card shadow="never">
+        <template #header>
+          <div class="card-header">
+            <span>技能热度排行（已标定岗位：{{ skillAnalytics.totalTaggedPostings }}）</span>
+            <span class="scope-note">{{ skillAnalytics.scopeNote }}</span>
+          </div>
+        </template>
+        <el-table :data="skillAnalytics.topSkills" data-testid="skill-top-table" size="small" stripe>
+          <el-table-column prop="skillName" label="技能标签" />
+          <el-table-column label="类别" width="130">
+            <template #default="{ row }">
+              <span :title="row.kindCode">{{ formatSkillKindCode(row.kindCode) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="postingCount" label="去重岗位数" width="120" />
+        </el-table>
+      </el-card>
+    </template>
   </div>
 </template>
 
@@ -299,6 +419,9 @@ defineExpose({
 .mb-16 { margin-bottom: 16px; }
 .mb-12 { margin-bottom: 12px; }
 .inline-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.card-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.scope-note { font-size: 12px; color: #6b7280; }
 .model-select-row { display: flex; align-items: center; gap: 8px; width: 100%; }
 .job-box { margin-top: 10px; font-size: 13px; color: #1d4e89; }
+.chart-box { height: 240px; width: 100%; }
 </style>

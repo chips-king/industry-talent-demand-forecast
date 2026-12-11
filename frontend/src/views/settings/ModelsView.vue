@@ -7,6 +7,7 @@ import {
   type ModelConfigVersionView
 } from '@/api/analytics';
 import { useAuthStore } from '@/stores/auth';
+import { formatCapabilityCode, formatStateCode } from '@/utils/labels';
 import { formatApiError } from '@/utils/ui';
 
 interface CapabilityOption {
@@ -15,11 +16,11 @@ interface CapabilityOption {
 }
 
 const capabilityOptions: CapabilityOption[] = [
-  { code: 'SKILL_EXTRACTION', label: '岗位技能抽取 (SKILL_EXTRACTION)' },
-  { code: 'SKILL_TAG_MAPPING', label: '技能标签归一化建议 (SKILL_TAG_MAPPING)' },
-  { code: 'FIELD_MAPPING', label: '异构样本字段映射建议 (FIELD_MAPPING)' },
-  { code: 'REPORT_SUMMARY', label: '分析与年度报告摘要 (REPORT_SUMMARY)' },
-  { code: 'DEMAND_FORECAST', label: '人才需求基线预测 (DEMAND_FORECAST)' }
+  { code: 'SKILL_EXTRACTION', label: '岗位技能抽取' },
+  { code: 'SKILL_TAG_MAPPING', label: '技能标签归一化建议' },
+  { code: 'FIELD_MAPPING', label: '异构样本字段映射建议' },
+  { code: 'REPORT_SUMMARY', label: '分析与年度报告摘要' },
+  { code: 'DEMAND_FORECAST', label: '人才需求基线预测' }
 ];
 
 const authStore = useAuthStore();
@@ -283,7 +284,7 @@ defineExpose({
     <el-card shadow="never">
       <template #header>
         <div class="card-header">
-          <span>AI 模型与密钥配置（model_config_version）</span>
+          <span>AI 模型与密钥配置</span>
           <div class="toolbar">
             <el-select
               v-model="filterCapability"
@@ -309,7 +310,11 @@ defineExpose({
 
       <el-table :data="configs" v-loading="loading" size="small" stripe>
         <el-table-column prop="modelConfigVersionId" label="ID" width="52" />
-        <el-table-column prop="capabilityCode" label="AI 能力编码" width="148" show-overflow-tooltip />
+        <el-table-column label="AI 能力" width="148" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span :title="row.capabilityCode">{{ formatCapabilityCode(row.capabilityCode) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="modelKey" label="模型标识" width="126" show-overflow-tooltip />
         <el-table-column prop="versionKey" label="版本" width="64" show-overflow-tooltip />
         <el-table-column label="接口与参数配置" min-width="170" show-overflow-tooltip>
@@ -329,8 +334,8 @@ defineExpose({
         </el-table-column>
         <el-table-column label="状态" width="80">
           <template #default="{ row }">
-            <el-tag :type="row.stateCode === 'ACTIVE' ? 'success' : 'warning'" size="small">
-              {{ row.stateCode }}
+            <el-tag :type="row.stateCode === 'ACTIVE' ? 'success' : 'warning'" size="small" :title="row.stateCode">
+              {{ formatStateCode(row.stateCode) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -358,6 +363,7 @@ defineExpose({
     >
       <el-alert
         v-if="requiresKeyActionOnOriginChange"
+        data-testid="models-cross-origin-alert"
         type="warning"
         show-icon
         :closable="false"
@@ -414,7 +420,11 @@ defineExpose({
             />
           </el-form-item>
           <el-form-item v-if="dialogMode === 'edit'" label="清空已存密钥">
-            <el-checkbox v-model="form.clearApiKey" :disabled="Boolean(form.apiKey.trim())">
+            <el-checkbox
+              v-model="form.clearApiKey"
+              data-testid="models-clear-key-checkbox"
+              :disabled="Boolean(form.apiKey.trim())"
+            >
               清除数据库中保存的加密 API Key
             </el-checkbox>
           </el-form-item>
@@ -422,8 +432,8 @@ defineExpose({
 
         <el-form-item label="启用状态">
           <el-radio-group v-model="form.stateCode">
-            <el-radio value="ACTIVE">ACTIVE（启用）</el-radio>
-            <el-radio value="DISABLED">DISABLED（停用）</el-radio>
+            <el-radio value="ACTIVE">启用</el-radio>
+            <el-radio value="DISABLED">停用</el-radio>
           </el-radio-group>
         </el-form-item>
       </el-form>

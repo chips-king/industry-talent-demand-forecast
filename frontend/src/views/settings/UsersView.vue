@@ -17,6 +17,13 @@ import {
 } from '@/api/users';
 import { ApiError } from '@/api/types/common';
 import { useAuthStore } from '@/stores/auth';
+import {
+  formatCriticalOperationType,
+  formatPermissionList,
+  formatRoleCode,
+  formatStateCode,
+  formatTargetType
+} from '@/utils/labels';
 import { formatApiError } from '@/utils/ui';
 
 const authStore = useAuthStore();
@@ -131,7 +138,7 @@ async function toggleUserState(user: UserView): Promise<void> {
     await handleMutationResult(
       res,
       '关键操作',
-      `用户 ${user.accountKey} 状态已更新为 ${targetState}`
+      `用户 ${user.accountKey} 状态已更新为${formatStateCode(targetState)}`
     );
   } catch (err) {
     errorText.value = formatApiError(err);
@@ -194,7 +201,7 @@ async function submitCriticalReview(
       decision,
       reason: reason || (decision === 'APPROVED' ? '独立复核通过' : '复核驳回')
     });
-    noticeText.value = `关键操作 ${updated.operationId} 复核状态：${updated.stateCode}`;
+    noticeText.value = `关键操作 ${updated.operationId} 复核状态：${formatStateCode(updated.stateCode)}`;
     await loadData();
   } catch (err) {
     errorText.value = formatApiError(err);
@@ -237,7 +244,7 @@ defineExpose({
       <template #header>
         <div class="card-header">
           <span>账号与三员分立授权管理</span>
-          <el-button type="primary" size="small" @click="createDialogVisible = true">新增账号</el-button>
+          <el-button type="primary" size="small" data-testid="open-create-user-btn" @click="createDialogVisible = true">新增账号</el-button>
         </div>
       </template>
       <el-table :data="users" v-loading="loading" size="small" stripe>
@@ -246,10 +253,18 @@ defineExpose({
         <el-table-column prop="displayName" label="姓名" width="140" />
         <el-table-column label="角色">
           <template #default="{ row }">
-            <el-tag v-for="rc in row.roleCodes" :key="rc" size="small" class="mr-4">{{ rc }}</el-tag>
+            <el-tag v-for="rc in row.roleCodes" :key="rc" size="small" class="mr-4" :title="rc">
+              {{ formatRoleCode(rc) }}
+            </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="stateCode" label="状态" width="100" />
+        <el-table-column label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag :type="row.stateCode === 'ACTIVE' ? 'success' : 'info'" size="small" :title="row.stateCode">
+              {{ formatStateCode(row.stateCode) }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="190">
           <template #default="{ row }">
             <el-button v-if="!rolesAccessDenied" link type="primary" size="small" @click="openRoleDialog(row)">分配角色</el-button>
@@ -268,16 +283,21 @@ defineExpose({
       <el-alert
         v-if="rolesAccessDenied"
         data-testid="roles-access-denied"
-        title="按三员分立规则，当前账号无 role:read 权限；角色列表与访问策略由安全管理员维护。"
+        title="按三员分立规则，当前账号无角色查看权限；角色列表与访问策略由安全管理员维护。"
         type="info"
         show-icon
         :closable="false"
       />
       <el-table v-else :data="roles" v-loading="loading" size="small" stripe>
-        <el-table-column prop="roleCode" label="角色编码" width="170" />
-        <el-table-column prop="roleName" label="角色名称" width="160" />
+        <el-table-column prop="roleName" label="角色名称" width="160">
+          <template #default="{ row }">
+            <span :title="row.roleCode">{{ row.roleName || formatRoleCode(row.roleCode) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column label="授权权限">
-          <template #default="{ row }">{{ row.permissionCodes.join(', ') }}</template>
+          <template #default="{ row }">
+            <span :title="row.permissionCodes.join(', ')">{{ formatPermissionList(row.permissionCodes) }}</span>
+          </template>
         </el-table-column>
         <el-table-column label="操作" width="120">
           <template #default="{ row }">
@@ -296,15 +316,27 @@ defineExpose({
       </template>
       <el-table :data="criticalOperations" v-loading="loading" size="small" stripe>
         <el-table-column prop="operationId" label="操作ID" width="90" />
-        <el-table-column prop="operationType" label="关键操作类型" width="180" />
+        <el-table-column label="关键操作类型" width="180">
+          <template #default="{ row }">
+            <span :title="row.operationType">{{ formatCriticalOperationType(row.operationType) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column label="目标对象" width="150">
-          <template #default="{ row }">{{ row.targetType }}:{{ row.targetId }}</template>
+          <template #default="{ row }">
+            <span :title="`${row.targetType}:${row.targetId}`">{{ formatTargetType(row.targetType) }} #{{ row.targetId }}</span>
+          </template>
         </el-table-column>
         <el-table-column prop="initiatorId" label="发起人ID" width="95" />
         <el-table-column label="复核进度" width="100">
           <template #default="{ row }">{{ row.approvedReviewers }} / {{ row.requiredReviewers }}</template>
         </el-table-column>
-        <el-table-column prop="stateCode" label="状态" width="110" />
+        <el-table-column label="状态" width="110">
+          <template #default="{ row }">
+            <el-tag :type="row.stateCode === 'EXECUTED' ? 'success' : row.stateCode === 'REJECTED' ? 'danger' : 'warning'" size="small" :title="row.stateCode">
+              {{ formatStateCode(row.stateCode) }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="createdAt" label="发起时间" min-width="160" />
         <el-table-column label="复核结论" width="150">
           <template #default="{ row }">
@@ -337,7 +369,7 @@ defineExpose({
         <el-form-item label="初始密码"><el-input v-model="createForm.password" type="password" /></el-form-item>
         <el-form-item v-if="!rolesAccessDenied" label="授予角色">
           <el-select v-model="createForm.roleIds" multiple style="width: 100%">
-            <el-option v-for="r in roles" :key="r.roleId" :label="`${r.roleName} (${r.roleCode})`" :value="r.roleId" />
+            <el-option v-for="r in roles" :key="r.roleId" :label="r.roleName" :value="r.roleId" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -349,7 +381,7 @@ defineExpose({
 
     <el-dialog v-model="roleDialogVisible" :title="`分配角色：${roleDialog.accountKey}`" width="420px">
       <el-select v-model="roleDialog.roleIds" multiple style="width: 100%">
-        <el-option v-for="r in roles" :key="r.roleId" :label="`${r.roleName} (${r.roleCode})`" :value="r.roleId" />
+        <el-option v-for="r in roles" :key="r.roleId" :label="r.roleName" :value="r.roleId" />
       </el-select>
       <template #footer>
         <el-button @click="roleDialogVisible = false">取消</el-button>

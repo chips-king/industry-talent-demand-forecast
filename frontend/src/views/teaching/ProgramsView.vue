@@ -9,6 +9,7 @@ import {
   type ProgramAdjustmentView
 } from '@/api/teaching';
 import { useAuthStore } from '@/stores/auth';
+import { formatStateCode } from '@/utils/labels';
 import { formatApiError } from '@/utils/ui';
 
 const router = inject(routerKey, null);
@@ -80,7 +81,7 @@ async function handleReview(adjustmentId: string, decision: 'CONFIRMED' | 'REJEC
       decision,
       comment: decision === 'CONFIRMED' ? '依据充分，准予纳入年度调整' : '产业依据不足，退回补充'
     });
-    noticeText.value = `建议 #${updated.adjustmentId} 已更新为 ${updated.reviewState}`;
+    noticeText.value = `建议 #${updated.adjustmentId} 已更新为${formatStateCode(updated.reviewState)}`;
     await loadAdjustments();
   } catch (err) {
     errorText.value = formatApiError(err);
@@ -106,13 +107,14 @@ defineExpose({
     <el-card shadow="never" class="mb-16" data-testid="annual-summary">
       <template #header>
         <div class="card-header">
-          <span>SCN-01 专业动态调整年度交付核查（{{ deliveryYear }} 年度）</span>
+          <span>专业动态调整年度交付核查（{{ deliveryYear }} 年度）</span>
           <div class="toolbar">
             <el-input-number v-model="deliveryYear" :min="2024" :max="2035" size="small" style="width: 110px" />
             <el-button size="small" @click="loadAdjustments">刷新核查</el-button>
             <el-button
               type="primary"
               size="small"
+              data-testid="open-create-adjustment-btn"
               :disabled="authStore.session ? !authStore.hasPermission('program_adjustment:write') : false"
               @click="createDialogVisible = true"
             >新增调整建议</el-button>
@@ -155,8 +157,12 @@ defineExpose({
         </el-table-column>
         <el-table-column label="审阅状态" width="110">
           <template #default="{ row }">
-            <el-tag :type="row.reviewState === 'CONFIRMED' ? 'success' : row.reviewState === 'REJECTED' ? 'danger' : 'warning'" size="small">
-              {{ row.reviewState }}
+            <el-tag
+              :type="row.reviewState === 'CONFIRMED' ? 'success' : row.reviewState === 'REJECTED' ? 'danger' : 'warning'"
+              size="small"
+              :title="row.reviewState"
+            >
+              {{ formatStateCode(row.reviewState) }}
             </el-tag>
           </template>
         </el-table-column>

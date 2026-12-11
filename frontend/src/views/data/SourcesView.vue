@@ -13,6 +13,7 @@ import {
   type IngestionTaskView
 } from '@/api/dataSources';
 import { ApiError, type JobView } from '@/api/types/common';
+import { formatChannel, formatIngestionMethod, formatStateCode } from '@/utils/labels';
 
 const dataSources = ref<DataSourceView[]>([]);
 const tasks = ref<IngestionTaskView[]>([]);
@@ -217,7 +218,7 @@ async function handleApiConnectorSubmit(): Promise<void> {
 async function handleManualSubmit(): Promise<void> {
   errorText.value = '';
   if (!manualForm.originalJobName.trim() || !manualForm.originRef.trim()) {
-    errorText.value = '手工补录必须填写岗位名称与可核对原始出处（originRef）';
+    errorText.value = '手工补录必须填写岗位名称与可核对原始出处';
     return;
   }
   if (!selectedTaskId.value) {
@@ -278,13 +279,17 @@ defineExpose({
         <template #header>
           <div class="card-header">
             <span>合法数据来源与合规依据</span>
-            <el-button type="primary" size="small" @click="sourceDialogVisible = true">登记来源</el-button>
+            <el-button type="primary" size="small" data-testid="open-create-source-btn" @click="sourceDialogVisible = true">登记来源</el-button>
           </div>
         </template>
         <el-table :data="dataSources" v-loading="loading" size="small" stripe>
           <el-table-column prop="sourceKey" label="编码" width="110" show-overflow-tooltip />
           <el-table-column prop="sourceName" label="来源名称" min-width="110" show-overflow-tooltip />
-          <el-table-column prop="channel" label="渠道" width="80" />
+          <el-table-column label="渠道" width="84">
+            <template #default="{ row }">
+              <span :title="row.channel">{{ formatChannel(row.channel) }}</span>
+            </template>
+          </el-table-column>
           <el-table-column prop="originRef" label="原始出处" min-width="110" show-overflow-tooltip />
           <el-table-column prop="complianceBasis" label="合规依据" min-width="110" show-overflow-tooltip />
         </el-table>
@@ -294,14 +299,24 @@ defineExpose({
         <template #header>
           <div class="card-header">
             <span>采集与导入任务</span>
-            <el-button type="primary" size="small" @click="taskDialogVisible = true">新建任务</el-button>
+            <el-button type="primary" size="small" data-testid="open-create-task-btn" @click="taskDialogVisible = true">新建任务</el-button>
           </div>
         </template>
         <el-table :data="tasks" v-loading="loading" size="small" stripe>
           <el-table-column prop="taskId" label="ID" width="48" />
-          <el-table-column prop="methodCode" label="采集方式" min-width="115" show-overflow-tooltip />
+          <el-table-column label="采集方式" min-width="115" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span :title="row.methodCode">{{ formatIngestionMethod(row.methodCode) }}</span>
+            </template>
+          </el-table-column>
           <el-table-column prop="incrementalCursor" label="游标" min-width="70" show-overflow-tooltip />
-          <el-table-column prop="stateCode" label="状态" width="74" />
+          <el-table-column label="状态" width="78">
+            <template #default="{ row }">
+              <el-tag :type="row.stateCode === 'ACTIVE' ? 'success' : 'info'" size="small" :title="row.stateCode">
+                {{ formatStateCode(row.stateCode) }}
+              </el-tag>
+            </template>
+          </el-table-column>
           <el-table-column label="操作" width="104">
             <template #default="{ row }">
               <el-button link type="primary" size="small" @click="selectedTaskId = row.taskId">
@@ -379,11 +394,11 @@ defineExpose({
                   </el-col>
                   <el-col :span="24">
                     <el-form-item label="原始出处" required>
-                      <el-input v-model="manualForm.originRef" placeholder="必须提供可核对原始出处 originRef" />
+                      <el-input v-model="manualForm.originRef" placeholder="必须提供可核对原始出处" />
                     </el-form-item>
                   </el-col>
                 </el-row>
-                <el-button type="primary" :loading="submitting" @click="handleManualSubmit">提交补录</el-button>
+                <el-button type="primary" data-testid="manual-submit-btn" :loading="submitting" @click="handleManualSubmit">提交补录</el-button>
               </el-form>
             </el-tab-pane>
 
@@ -410,11 +425,16 @@ defineExpose({
       <el-col :span="10">
         <el-card shadow="never" data-testid="job-status-card">
           <template #header>
-            <span>异步批次进度（JobView 实时轮询）</span>
+            <span>异步批次进度（实时轮询）</span>
           </template>
           <div v-if="currentJob" class="job-meta">
             <div><strong>批次 ID：</strong>{{ currentJob.jobId }}</div>
-            <div><strong>状态：</strong><el-tag>{{ currentJob.status }}</el-tag></div>
+            <div>
+              <strong>状态：</strong>
+              <el-tag :type="currentJob.status === 'SUCCEEDED' ? 'success' : currentJob.status === 'FAILED' ? 'danger' : 'info'" :title="currentJob.status">
+                {{ formatStateCode(currentJob.status) }}
+              </el-tag>
+            </div>
             <div>
               <strong>进度：</strong>
               {{ currentJob.progress.processedCount }} / {{ currentJob.progress.totalCount }}
@@ -434,10 +454,10 @@ defineExpose({
         <el-form-item label="来源名称"><el-input v-model="sourceForm.sourceName" /></el-form-item>
         <el-form-item label="渠道">
           <el-select v-model="sourceForm.channel">
-            <el-option label="TEMPLATE" value="TEMPLATE" />
-            <el-option label="API" value="API" />
-            <el-option label="MANUAL" value="MANUAL" />
-            <el-option label="CRAWLER" value="CRAWLER" />
+            <el-option label="模板导入" value="TEMPLATE" />
+            <el-option label="接口接入" value="API" />
+            <el-option label="手工补录" value="MANUAL" />
+            <el-option label="合规采集" value="CRAWLER" />
           </el-select>
         </el-form-item>
         <el-form-item label="原始出处"><el-input v-model="sourceForm.originRef" /></el-form-item>
@@ -458,10 +478,10 @@ defineExpose({
         </el-form-item>
         <el-form-item label="方式">
           <el-select v-model="taskForm.methodCode">
-            <el-option label="TEMPLATE_IMPORT" value="TEMPLATE_IMPORT" />
-            <el-option label="API" value="API" />
-            <el-option label="SCHEDULED" value="SCHEDULED" />
-            <el-option label="MANUAL" value="MANUAL" />
+            <el-option label="模板文件导入" value="TEMPLATE_IMPORT" />
+            <el-option label="上游接口接入" value="API_CONNECTOR" />
+            <el-option label="定时调度采集" value="SCHEDULED" />
+            <el-option label="手工补录" value="MANUAL_ENTRY" />
           </el-select>
         </el-form-item>
         <el-form-item label="调度规则"><el-input v-model="taskForm.scheduleRef" /></el-form-item>

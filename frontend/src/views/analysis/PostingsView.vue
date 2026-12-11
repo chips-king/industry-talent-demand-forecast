@@ -8,6 +8,7 @@ import {
 } from '@/api/analytics';
 import { listRegions, type RegionView } from '@/api/dataSources';
 import { getPostingSources, type PostingEvidenceView } from '@/api/governance';
+import { formatChannel, formatEducationCode, formatExperienceCode, formatStateCode } from '@/utils/labels';
 import { formatApiError } from '@/utils/ui';
 
 const regions = ref<RegionView[]>([]);
@@ -115,8 +116,8 @@ onMounted(async () => {
         <el-input v-model="filter.skillId" data-testid="filter-skill" clearable placeholder="技能 ID" size="small" style="width: 110px" />
         <el-input v-model="filter.dateFrom" placeholder="开始 YYYY-MM-DD" size="small" style="width: 130px" />
         <el-input v-model="filter.dateTo" placeholder="结束 YYYY-MM-DD" size="small" style="width: 130px" />
-        <el-button type="primary" size="small" @click="loadData()">多维筛选</el-button>
-        <el-button size="small" @click="resetFilters">重置</el-button>
+        <el-button type="primary" size="small" data-testid="postings-filter-btn" @click="loadData()">多维筛选</el-button>
+        <el-button size="small" data-testid="postings-reset-btn" @click="resetFilters">重置</el-button>
         <span class="scope-note">{{ analytics?.scopeNote }}</span>
       </div>
     </el-card>
@@ -147,8 +148,16 @@ onMounted(async () => {
           <template #default="{ row }">{{ row.regions.join('、') }}</template>
         </el-table-column>
         <el-table-column prop="salaryText" label="薪资文本" width="110" />
-        <el-table-column prop="educationCode" label="学历编码" width="110" />
-        <el-table-column prop="experienceCode" label="经验编码" width="105" />
+        <el-table-column label="学历要求" width="110">
+          <template #default="{ row }">
+            <span :title="row.educationCode || ''">{{ formatEducationCode(row.educationCode) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="经验要求" width="105">
+          <template #default="{ row }">
+            <span :title="row.experienceCode || ''">{{ formatExperienceCode(row.experienceCode) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="publishedDate" label="发布日期" width="110" />
         <el-table-column label="溯源" width="90">
           <template #default="{ row }">
@@ -164,11 +173,15 @@ onMounted(async () => {
     <el-dialog v-model="provenanceVisible" title="招聘数据来源溯源" width="680px">
       <div v-if="provenanceData">
         <p class="mb-16">
-          岗位：<strong>{{ provenanceData.originalJobName }}</strong>（状态：{{ provenanceData.recordState }}）
+          岗位：<strong>{{ provenanceData.originalJobName }}</strong>（状态：<span :title="provenanceData.recordState">{{ formatStateCode(provenanceData.recordState) }}</span>）
         </p>
         <el-table :data="provenanceData.sources" size="small" stripe>
           <el-table-column prop="sourceName" label="数据源" min-width="140" />
-          <el-table-column prop="channel" label="渠道" width="100" />
+          <el-table-column label="渠道" width="100">
+            <template #default="{ row }">
+              <span :title="row.channel">{{ formatChannel(row.channel) }}</span>
+            </template>
+          </el-table-column>
           <el-table-column prop="originRef" label="出处标识" min-width="160" show-overflow-tooltip />
           <el-table-column prop="collectedAt" label="采集时间" width="170" />
         </el-table>

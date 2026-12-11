@@ -13,6 +13,7 @@ import {
   type SubmissionView
 } from '@/api/teaching';
 import { useAuthStore } from '@/stores/auth';
+import { formatStateCode } from '@/utils/labels';
 import { formatApiError, triggerBlobDownload } from '@/utils/ui';
 
 const authStore = useAuthStore();
@@ -185,7 +186,7 @@ async function handleReviewSubmission(submissionId: string, decision: 'APPROVED'
       decision,
       reason: decision === 'APPROVED' ? '建议合理，批准纳入后续版本规划' : '需补充实训知识技能点对照'
     });
-    noticeText.value = `建议 #${res.submissionId} 审批结论：${res.reviewStatus}（当前生效课程版本保持不变，需另行发布版本生效）`;
+    noticeText.value = `建议 #${res.submissionId} 审批结论：${formatStateCode(res.reviewStatus)}（当前生效课程版本保持不变，需另行发布版本生效）`;
     await loadAll();
   } catch (err) {
     errorText.value = formatApiError(err);
@@ -329,7 +330,7 @@ defineExpose({
     <el-alert v-if="noticeText" data-testid="courses-notice" :title="noticeText" type="success" show-icon :closable="false" class="mb-16" />
 
     <el-tabs v-model="activeTab" type="border-card">
-      <el-tab-pane label="SCR-09 课程体系、知识技能点与资料下载" name="resources">
+      <el-tab-pane label="课程体系、知识技能点与资料下载" name="resources">
         <el-card shadow="never" class="mb-16">
           <div class="toolbar">
             <el-select v-model="selectedSchemeId" size="small" style="width: 300px">
@@ -373,7 +374,7 @@ defineExpose({
             <p class="mb-12"><strong>版本摘要：</strong>{{ selectedCourse.currentRevision.summary }}</p>
             <p class="mb-16"><strong>教学大纲：</strong>{{ selectedCourse.currentRevision.syllabus }}</p>
 
-            <h4 class="sub-title">配套知识技能点（AC-07）</h4>
+            <h4 class="sub-title">配套知识技能点</h4>
             <el-table :data="selectedCourse.currentRevision.knowledgeSkillPoints" size="small" stripe class="mb-16">
               <el-table-column prop="pointId" label="ID" width="75" />
               <el-table-column prop="pointName" label="知识技能点" width="220" />
@@ -396,9 +397,9 @@ defineExpose({
         </el-card>
       </el-tab-pane>
 
-      <el-tab-pane label="SCR-10 课程更新提交与审批" name="submissions">
+      <el-tab-pane label="课程更新提交与审批" name="submissions">
         <el-alert
-          title="提示：批准更新建议与课程当前生效版本解耦（AC-08），审批通过后需由专业负责人发布新版本才会切换当前版本。"
+          title="提示：批准更新建议与课程当前生效版本解耦，审批通过后需由专业负责人发布新版本才会切换当前版本。"
           type="info"
           show-icon
           :closable="false"
@@ -426,8 +427,12 @@ defineExpose({
             <el-table-column prop="proposalContent" label="更新建议内容" min-width="230" show-overflow-tooltip />
             <el-table-column label="审批状态" width="105">
               <template #default="{ row }">
-                <el-tag :type="row.reviewStatus === 'APPROVED' ? 'success' : row.reviewStatus === 'REJECTED' ? 'danger' : 'warning'" size="small">
-                  {{ row.reviewStatus }}
+                <el-tag
+                  :type="row.reviewStatus === 'APPROVED' ? 'success' : row.reviewStatus === 'REJECTED' ? 'danger' : 'warning'"
+                  size="small"
+                  :title="row.reviewStatus"
+                >
+                  {{ formatStateCode(row.reviewStatus) }}
                 </el-tag>
               </template>
             </el-table-column>

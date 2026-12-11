@@ -13,6 +13,7 @@ import {
 } from '@/api/forecasts';
 import type { JobView } from '@/api/types/common';
 import { useAuthStore } from '@/stores/auth';
+import { formatForecastAlertCode, formatStateCode } from '@/utils/labels';
 import { formatApiError } from '@/utils/ui';
 
 const route = inject(routeLocationKey, null);
@@ -132,7 +133,7 @@ async function submitRun(): Promise<void> {
     });
     currentJob.value = job;
     lookupRunId.value = job.jobId;
-    noticeText.value = `预测任务已受理（runId=${job.jobId}, status=${job.status}）`;
+    noticeText.value = `预测任务已受理（任务 #${job.jobId}，状态：${formatStateCode(job.status)}）`;
     if (job.status === 'SUCCEEDED') {
       await loadResults(job.jobId);
     } else if (job.status === 'QUEUED' || job.status === 'RUNNING') {
@@ -157,8 +158,8 @@ async function submitEvaluation(): Promise<void> {
     evaluation.value = await evaluateForecastRun(id, { ...evalForm });
     noticeText.value =
       evaluation.value.metricValue === null
-        ? '评估完成：留出期无有效配对，MAE 保持空值并已记录说明'
-        : `留出法评估完成（MAE=${evaluation.value.metricValue}）`;
+        ? '评估完成：留出期无有效配对，平均绝对误差（MAE）保持空值并已记录说明'
+        : `留出法评估完成（平均绝对误差 MAE=${evaluation.value.metricValue}）`;
   } catch (err) {
     errorText.value = formatApiError(err);
   }
@@ -224,8 +225,8 @@ defineExpose({
       <template #header>
         <div class="card-header">
           <span>发起人才需求预测与查询已有任务</span>
-          <el-tag v-if="currentJob" :type="currentJob.status === 'FAILED' ? 'danger' : 'info'" size="small">
-            任务 #{{ currentJob.jobId }} · {{ currentJob.status }}
+          <el-tag v-if="currentJob" :type="currentJob.status === 'FAILED' ? 'danger' : 'info'" size="small" :title="currentJob.status">
+            任务 #{{ currentJob.jobId }} · {{ formatStateCode(currentJob.status) }}
           </el-tag>
         </div>
       </template>
@@ -284,7 +285,7 @@ defineExpose({
         <el-table-column prop="metricValue" label="预测需求量" width="110" />
         <el-table-column label="预警信号" width="150">
           <template #default="{ row }">
-            <el-tag v-if="row.alertCode" type="warning" size="small">{{ row.alertCode }}</el-tag>
+            <el-tag v-if="row.alertCode" type="warning" size="small" :title="row.alertCode">{{ formatForecastAlertCode(row.alertCode) }}</el-tag>
             <span v-else class="muted">正常波动</span>
           </template>
         </el-table-column>
@@ -311,8 +312,14 @@ defineExpose({
       </div>
       <div v-if="evaluation" data-testid="forecast-eval-result" class="eval-box">
         <div>
-          评估指标：<strong>{{ evaluation.metricCode }}</strong> =
-          <strong>{{ evaluation.metricValue ?? 'NULL（留出评估缺有效配对）' }}</strong>
+          评估指标：<strong :title="evaluation.metricCode">{{
+            evaluation.metricCode === 'MAE' || evaluation.metricCode === 'HOLDOUT_MAE'
+              ? '留出法平均绝对误差 (MAE)'
+              : evaluation.metricCode
+          }}</strong> =
+          <strong :title="evaluation.metricValue === null ? 'NULL' : String(evaluation.metricValue)">
+            {{ evaluation.metricValue ?? '暂无（留出期缺有效配对）' }}
+          </strong>
         </div>
         <div class="muted">依据说明：{{ JSON.stringify(evaluation.basis) }}</div>
       </div>

@@ -108,7 +108,7 @@ describe('Settings views contract (AC-11)', () => {
     });
     await flushPromises();
 
-    expect(wrapper.text()).toContain('USER_LOGIN_SUCCESS');
+    expect(wrapper.text()).toContain('用户登录');
     await wrapper.get('[data-testid="audit-export-btn"]').trigger('click');
     await flushPromises();
 
@@ -188,7 +188,7 @@ describe('Settings views contract (AC-11)', () => {
     });
     await flushPromises();
 
-    expect(wrapper.get('[data-testid="critical-ops-card"]').text()).toContain('USER_DISABLE');
+    expect(wrapper.get('[data-testid="critical-ops-card"]').text()).toContain('账号停用');
 
     const vm = wrapper.vm as unknown as {
       roleDialog: { userId: string; roleIds: string[] };
@@ -257,7 +257,7 @@ describe('Settings views contract (AC-11)', () => {
 
     expect(wrapper.find('[data-testid="users-error"]').exists()).toBe(false);
     expect(wrapper.text()).toContain('sysadmin01');
-    expect(wrapper.get('[data-testid="roles-access-denied"]').text()).toContain('role:read');
-    expect(wrapper.get('[data-testid="critical-ops-card"]').text()).toContain('ACCESS_POLICY_UPDATE');
+    expect(wrapper.get('[data-testid="roles-access-denied"]').text()).toContain('无角色查看权限');
+    expect(wrapper.get('[data-testid="critical-ops-card"]').text()).toContain('角色权限策略变更');
   });
 });

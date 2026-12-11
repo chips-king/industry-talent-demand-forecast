@@ -1,0 +1,56 @@
+# Deny-by-default: include only the Java Maven backend workspace in build context
+*
+!backend/
+!backend/**
+
+# Version control
+.git
+**/.git
+
+# Build outputs and compiled artifacts (anchored to backend/module roots so Java packages are never matched)
+backend/target/
+backend/*/target/
+backend/build/
+backend/*/build/
+backend/out/
+backend/*/out/
+**/*.class
+**/*.jar
+**/*.war
+**/*.ear
+
+# Host-specific Maven config (contains Windows localRepository path) and local runtime storage
+backend/.mvn/settings.xml
+backend/storage/
+backend/*/storage/
+
+# Local overrides, credentials, and environment files
+**/.env
+**/.env.*
+**/application-local.yml
+**/application-local.yaml
+**/application-local.properties
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+
+# IDE, OS, logs, and temporary files
+**/.idea/
+**/*.iml
+**/.vscode/
+**/.project
+**/.classpath
+**/.settings/
+**/.factorypath
+backend/logs/
+backend/*/logs/
+**/*.log
+**/*.tmp
+**/*.bak
+**/*.swp
+**/.DS_Store
+**/Thumbs.db
+**/Desktop.ini

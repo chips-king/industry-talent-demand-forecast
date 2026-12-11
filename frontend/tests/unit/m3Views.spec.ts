@@ -108,12 +108,12 @@ describe('M3 forecasts & reports views contract (AC-05/AC-10)', () => {
     await vm.loadResults('101');
     await flushPromises();
     expect(wrapper.text()).toContain('AI应用工程师');
-    expect(wrapper.text()).toContain('SURGE_ALERT');
+    expect(wrapper.text()).toContain('需求激增预警');
     expect(wrapper.text()).toContain('2024-05-09');
 
     await vm.submitEvaluation();
     await flushPromises();
-    expect(wrapper.get('[data-testid="forecast-eval-result"]').text()).toContain('NULL');
+    expect(wrapper.get('[data-testid="forecast-eval-result"]').text()).toContain('暂无（留出期缺有效配对）');
   });
 
   it('ac10ShouldDisableExportWhenNotSucceededAndExportBlobWhenSucceeded', async () => {
@@ -226,7 +226,7 @@ describe('M3 forecasts & reports views contract (AC-05/AC-10)', () => {
     vm.createForm.modelConfigVersionId = '';
     await vm.submitCreateReport();
     await flushPromises();
-    expect(wrapper.get('[data-testid="reports-error"]').text()).toContain('REPORT_SUMMARY');
+    expect(wrapper.get('[data-testid="reports-error"]').text()).toContain('分析与年度报告摘要');
     expect(forecastsApi.createReport).not.toHaveBeenCalled();
 
     vm.createForm.modelConfigVersionId = '30';

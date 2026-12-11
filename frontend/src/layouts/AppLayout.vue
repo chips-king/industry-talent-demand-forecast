@@ -98,7 +98,7 @@ async function handleLogout(): Promise<void> {
         <div class="header-title">{{ route.meta.title || '工作台' }}</div>
         <div class="header-actions">
           <span class="user-badge">{{ currentUserLabel }}</span>
-          <el-button size="small" type="default" @click="handleLogout">退出登录</el-button>
+          <el-button size="small" type="default" data-testid="logout-btn" @click="handleLogout">退出登录</el-button>
         </div>
       </el-header>
 

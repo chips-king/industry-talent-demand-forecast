@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue';
 import { exportAuditEvents, queryAuditEvents, type AuditEventView } from '@/api/users';
 import { ApiError } from '@/api/types/common';
+import { formatAuditEventType, formatResultCode, formatServiceName } from '@/utils/labels';
 
 const events = ref<AuditEventView[]>([]);
 const nextCursor = ref<string | null>(null);
@@ -73,8 +74,8 @@ onMounted(() => {
       <template #header>
         <div class="toolbar">
           <el-input v-model="query.actorId" placeholder="操作人 ID" size="small" style="width: 140px" />
-          <el-input v-model="query.eventType" placeholder="事件类型" size="small" style="width: 200px" />
-          <el-button type="primary" size="small" @click="loadEvents()">查询</el-button>
+          <el-input v-model="query.eventType" placeholder="事件编码（如 LOGIN）" size="small" style="width: 200px" />
+          <el-button type="primary" size="small" data-testid="audit-query-btn" @click="loadEvents()">查询</el-button>
           <el-button data-testid="audit-export-btn" size="small" @click="handleExport">导出 CSV</el-button>
           <span class="total-hint">共 {{ total }} 条</span>
         </div>
@@ -82,11 +83,25 @@ onMounted(() => {
 
       <el-table :data="events" v-loading="loading" size="small" stripe>
         <el-table-column prop="eventId" label="事件 ID" width="70" />
-        <el-table-column prop="sourceService" label="归属服务" width="108" show-overflow-tooltip />
+        <el-table-column label="归属服务" width="118" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span :title="row.sourceService">{{ formatServiceName(row.sourceService) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="actorId" label="操作者" width="66" />
-        <el-table-column prop="eventType" label="事件类型" min-width="140" show-overflow-tooltip />
+        <el-table-column label="事件类型" min-width="140" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span :title="row.eventType">{{ formatAuditEventType(row.eventType) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="targetRef" label="目标引用" min-width="110" show-overflow-tooltip />
-        <el-table-column prop="resultCode" label="结果" width="78" />
+        <el-table-column label="结果" width="78">
+          <template #default="{ row }">
+            <el-tag :type="row.resultCode === 'SUCCESS' ? 'success' : row.resultCode === 'FAILURE' || row.resultCode === 'FAILED' ? 'danger' : 'info'" size="small" :title="row.resultCode">
+              {{ formatResultCode(row.resultCode) }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="occurredAt" label="发生时刻" width="162" show-overflow-tooltip />
         <el-table-column prop="detail" label="详情" min-width="120" show-overflow-tooltip />
       </el-table>

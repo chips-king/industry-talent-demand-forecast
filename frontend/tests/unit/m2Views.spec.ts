@@ -8,6 +8,7 @@ import PostingsView from '@/views/analysis/PostingsView.vue';
 import SkillsView from '@/views/analysis/SkillsView.vue';
 import DashboardView from '@/views/dashboard/DashboardView.vue';
 import { ApiError } from '@/api/types/common';
+import * as echarts from 'echarts';
 import * as governanceApi from '@/api/governance';
 import * as analyticsApi from '@/api/analytics';
 import * as dataSourcesApi from '@/api/dataSources';
@@ -158,6 +159,8 @@ describe('M2 governance, analysis, skills & dashboard views (AC-02/AC-03/AC-04)'
     await flushPromises();
 
     expect(wrapper.text()).toContain('南京智能软件有限公司');
+    expect(wrapper.text()).toContain('本科');
+    expect(wrapper.text()).toContain('1-3年');
     expect(wrapper.text()).toContain('长三角软件与信息服务业去重口径');
     expect(wrapper.find('[data-testid="filter-enterprise"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="filter-job"]').exists()).toBe(true);
@@ -172,8 +175,13 @@ describe('M2 governance, analysis, skills & dashboard views (AC-02/AC-03/AC-04)'
     vi.mocked(analyticsApi.getSkillAnalytics).mockResolvedValue({
       totalTaggedPostings: 12,
       topSkills: [{ skillId: '101', skillName: 'Git', kindCode: 'DEV_TOOL', postingCount: 12 }],
-      monthlySkillTrends: [],
-      coOccurrences: [],
+      monthlySkillTrends: [
+        { month: '2024-07', skillId: '101', skillName: 'Git', postingCount: 5 },
+        { month: '2024-08', skillId: '101', skillName: 'Git', postingCount: 7 }
+      ],
+      coOccurrences: [
+        { skillIdA: '101', skillNameA: 'Git', skillIdB: '102', skillNameB: 'Docker', coCount: 4 }
+      ],
       scopeNote: '去重口径'
     });
     vi.mocked(analyticsApi.listModelConfigVersions).mockResolvedValue([]);
@@ -212,6 +220,10 @@ describe('M2 governance, analysis, skills & dashboard views (AC-02/AC-03/AC-04)'
       global: { plugins: [ElementPlus] }
     });
     await flushPromises();
+
+    expect(vi.mocked(echarts.init)).toHaveBeenCalledTimes(1);
+    expect(wrapper.get('[data-testid="skill-cooccurrence-table"]').text()).toContain('Docker');
+    expect(wrapper.get('[data-testid="skill-top-table"]').text()).toContain('开发工具');
 
     const vm = wrapper.vm as unknown as {
       extractForm: { postingId: string; useModel: boolean };

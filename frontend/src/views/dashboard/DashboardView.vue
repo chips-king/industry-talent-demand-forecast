@@ -4,6 +4,7 @@ import * as echarts from 'echarts';
 import { getDashboardOverview, type DashboardOverviewView } from '@/api/analytics';
 import { listRegions, type RegionView } from '@/api/dataSources';
 import { ApiError } from '@/api/types/common';
+import { formatEducationCode } from '@/utils/labels';
 
 const regions = ref<RegionView[]>([]);
 const overview = ref<DashboardOverviewView | null>(null);
@@ -75,7 +76,10 @@ function renderCharts(): void {
           type: 'pie',
           radius: ['38%', '64%'],
           label: { overflow: 'truncate' },
-          data: overview.value.educationBreakdown.map((b) => ({ name: b.code, value: b.postingCount }))
+          data: overview.value.educationBreakdown.map((b) => ({
+            name: formatEducationCode(b.code),
+            value: b.postingCount
+          }))
         }
       ]
     });
@@ -134,7 +138,7 @@ onBeforeUnmount(() => {
         </el-select>
         <el-input v-model="filter.dateFrom" placeholder="开始 YYYY-MM-DD" size="small" style="width: 135px" />
         <el-input v-model="filter.dateTo" placeholder="结束 YYYY-MM-DD" size="small" style="width: 135px" />
-        <el-button type="primary" size="small" :loading="loading" @click="loadOverview">刷新大屏</el-button>
+        <el-button type="primary" size="small" data-testid="dashboard-refresh-btn" :loading="loading" @click="loadOverview">刷新大屏</el-button>
         <span class="scope-note">{{ overview?.scopeNote }}</span>
       </div>
     </el-card>

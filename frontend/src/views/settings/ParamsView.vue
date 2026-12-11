@@ -70,7 +70,7 @@ defineExpose({
 
     <el-card shadow="never">
       <template #header>
-        <span>系统可配置参数（system_config）</span>
+        <span>系统可配置参数</span>
       </template>
       <el-table :data="configs" v-loading="loading" size="small" stripe>
         <el-table-column prop="configKey" label="参数键" min-width="220" />

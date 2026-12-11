@@ -10,6 +10,7 @@ import {
   type ReportView
 } from '@/api/forecasts';
 import { useAuthStore } from '@/stores/auth';
+import { formatReportKind, formatStateCode } from '@/utils/labels';
 import { formatApiError, triggerBlobDownload } from '@/utils/ui';
 
 const authStore = useAuthStore();
@@ -84,7 +85,7 @@ async function submitCreateReport(): Promise<void> {
     return;
   }
   if (createForm.enableAiSummary && !createForm.modelConfigVersionId.trim()) {
-    errorText.value = '启用 AI 摘要必须选择或指定已登记的 REPORT_SUMMARY 模型配置版本';
+    errorText.value = '启用 AI 摘要必须选择或指定已登记的分析与年度报告摘要模型配置版本';
     return;
   }
   try {
@@ -101,10 +102,10 @@ async function submitCreateReport(): Promise<void> {
     selectedReport.value = res.data;
     createForm.title = '';
     if (res.status === 202) {
-      noticeText.value = `AI 摘要报告已异步受理（reportId=${res.data.reportId}）`;
+      noticeText.value = `AI 摘要报告已异步受理（报告 #${res.data.reportId}）`;
       pollTimer = setTimeout(() => void pollReportStatus(res.data.reportId), 1500);
     } else {
-      noticeText.value = `常规报告已生成（reportId=${res.data.reportId}, state=${res.data.stateCode}）`;
+      noticeText.value = `常规报告已生成（报告 #${res.data.reportId}，状态：${formatStateCode(res.data.stateCode)}）`;
     }
     await loadReports();
   } catch (err) {
@@ -123,7 +124,7 @@ async function inspectReport(reportId: string): Promise<void> {
 
 async function handleExport(report: ReportView, format: 'docx' | 'pdf' | 'xlsx'): Promise<void> {
   if (report.stateCode !== 'SUCCEEDED') {
-    errorText.value = `报告状态为 ${report.stateCode}，仅 SUCCEEDED 状态允许导出`;
+    errorText.value = `报告状态为${formatStateCode(report.stateCode)}，仅已成功状态允许导出`;
     return;
   }
   errorText.value = '';
@@ -236,21 +237,26 @@ defineExpose({
     <el-card shadow="never" class="mb-16">
       <template #header>
         <div class="card-header">
-          <span>报告台账（仅 SUCCEEDED 状态允许导出 Word / PDF / Excel）</span>
+          <span>报告台账（仅已成功状态允许导出 Word / PDF / Excel）</span>
           <el-button size="small" @click="loadReports">刷新状态</el-button>
         </div>
       </template>
       <el-table :data="reports" v-loading="loading" size="small" stripe>
         <el-table-column prop="reportId" label="ID" width="75" />
         <el-table-column prop="title" label="报告标题" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="reportKind" label="类型" width="100" />
+        <el-table-column label="类型" width="100">
+          <template #default="{ row }">
+            <span :title="row.reportKind">{{ formatReportKind(row.reportKind) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="reportYear" label="年度" width="80" />
         <el-table-column label="状态" width="120">
           <template #default="{ row }">
             <el-tag
               :type="row.stateCode === 'SUCCEEDED' ? 'success' : row.stateCode === 'FAILED' ? 'danger' : 'warning'"
               size="small"
-            >{{ row.stateCode }}</el-tag>
+              :title="row.stateCode"
+            >{{ formatStateCode(row.stateCode) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="failureReason" label="状态 / 失败说明" min-width="180" show-overflow-tooltip />

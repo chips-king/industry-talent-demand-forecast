@@ -9,6 +9,7 @@ import {
   type QualityEventView
 } from '@/api/governance';
 import { ApiError } from '@/api/types/common';
+import { formatChannel, formatQualityEventType, formatQualityRuleCode, formatStateCode } from '@/utils/labels';
 
 const events = ref<QualityEventView[]>([]);
 const nextCursor = ref<string | null>(null);
@@ -159,23 +160,23 @@ defineExpose({
               <el-col :span="12">
                 <el-form-item label="动作类型">
                   <el-select v-model="evalForm.eventType" style="width: 100%">
-                    <el-option label="执行规则评分 (QUALITY_CHECK)" value="QUALITY_CHECK" />
-                    <el-option label="人工标记已解决 (RESOLVED)" value="RESOLVED" />
-                    <el-option label="人工标记忽略 (IGNORED)" value="IGNORED" />
+                    <el-option label="执行规则评分" value="QUALITY_CHECK" />
+                    <el-option label="人工标记已解决" value="RESOLVED" />
+                    <el-option label="人工标记忽略" value="IGNORED" />
                   </el-select>
                 </el-form-item>
               </el-col>
               <el-col :span="12"><el-form-item label="前置事件 ID"><el-input v-model="evalForm.precedingEventId" /></el-form-item></el-col>
               <el-col :span="24"><el-form-item label="依据说明"><el-input v-model="evalForm.basis" placeholder="人工处置必填依据" /></el-form-item></el-col>
             </el-row>
-            <el-button type="primary" size="small" @click="submitQualityAction">提交质量事件</el-button>
+            <el-button type="primary" size="small" data-testid="quality-submit-btn" @click="submitQualityAction">提交质量事件</el-button>
           </el-form>
         </el-card>
       </el-col>
 
       <el-col :span="12">
         <el-card shadow="never">
-          <template #header><span>跨来源岗位归并复核（防并发冲突 409）</span></template>
+          <template #header><span>跨来源岗位归并复核（防并发冲突）</span></template>
           <el-form label-width="95px" size="small">
             <el-row :gutter="8">
               <el-col :span="12"><el-form-item label="候选发布 ID"><el-input v-model="mergeForm.candidatePostingId" /></el-form-item></el-col>
@@ -183,14 +184,14 @@ defineExpose({
               <el-col :span="12">
                 <el-form-item label="归并裁决">
                   <el-select v-model="mergeForm.decisionCode" style="width: 100%">
-                    <el-option label="确认归并 (MERGE)" value="MERGE" />
-                    <el-option label="保持独立 (KEEP_SEPARATE)" value="KEEP_SEPARATE" />
+                    <el-option label="确认归并" value="MERGE" />
+                    <el-option label="保持独立" value="KEEP_SEPARATE" />
                   </el-select>
                 </el-form-item>
               </el-col>
               <el-col :span="12"><el-form-item label="复核依据"><el-input v-model="mergeForm.reason" /></el-form-item></el-col>
             </el-row>
-            <el-button type="primary" size="small" @click="submitMerge">提交归并复核</el-button>
+            <el-button type="primary" size="small" data-testid="merge-submit-btn" @click="submitMerge">提交归并复核</el-button>
           </el-form>
         </el-card>
       </el-col>
@@ -201,7 +202,7 @@ defineExpose({
         <div class="toolbar">
           <el-input v-model="filter.postingId" placeholder="发布 ID" size="small" style="width: 120px" />
           <el-input v-model="filter.ruleCode" placeholder="规则编码" size="small" style="width: 160px" />
-          <el-button type="primary" size="small" @click="loadEvents()">筛选台账</el-button>
+          <el-button type="primary" size="small" data-testid="quality-filter-btn" @click="loadEvents()">筛选台账</el-button>
           <span class="total-hint">共 {{ total }} 条</span>
         </div>
       </template>
@@ -210,8 +211,16 @@ defineExpose({
         <el-table-column prop="eventId" label="事件ID" width="80" />
         <el-table-column prop="postingId" label="发布ID" width="80" />
         <el-table-column prop="precedingEventId" label="前置事件" width="85" />
-        <el-table-column prop="ruleCode" label="规则编码" width="160" />
-        <el-table-column prop="eventType" label="类型" width="130" />
+        <el-table-column label="质量规则" width="140" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span :title="row.ruleCode">{{ formatQualityRuleCode(row.ruleCode) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="类型" width="120" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span :title="row.eventType">{{ formatQualityEventType(row.eventType) }}</span>
+          </template>
+        </el-table-column>
         <el-table-column label="质量分" width="120">
           <template #default="{ row }">
             <el-tag v-if="row.score === null" type="info" size="small">留空（缺依据）</el-tag>
@@ -231,13 +240,17 @@ defineExpose({
 
     <el-dialog v-model="provenanceVisible" title="招聘发布来源溯源证据链" width="680px">
       <div v-if="provenanceData">
-        <p><strong>岗位：</strong>{{ provenanceData.originalJobName }}（状态：{{ provenanceData.recordState }}）</p>
+        <p><strong>岗位：</strong>{{ provenanceData.originalJobName }}（状态：<span :title="provenanceData.recordState">{{ formatStateCode(provenanceData.recordState) }}</span>）</p>
         <p v-if="provenanceData.mergedFromPostingIds.length">
           <strong>已归并候选发布：</strong>{{ provenanceData.mergedFromPostingIds.join(', ') }}
         </p>
         <el-table :data="provenanceData.sources" size="small" stripe>
           <el-table-column prop="sourceName" label="来源名称" width="150" />
-          <el-table-column prop="channel" label="渠道" width="90" />
+          <el-table-column label="渠道" width="90">
+            <template #default="{ row }">
+              <span :title="row.channel">{{ formatChannel(row.channel) }}</span>
+            </template>
+          </el-table-column>
           <el-table-column prop="originRef" label="原始出处" min-width="180" show-overflow-tooltip />
           <el-table-column prop="complianceBasis" label="合规依据" min-width="140" show-overflow-tooltip />
         </el-table>

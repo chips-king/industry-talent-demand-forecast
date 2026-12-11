@@ -103,16 +103,16 @@ describe('SourcesView ingestion & JobView polling contract (AC-01)', () => {
     await flushPromises();
 
     expect(dataSourcesApi.uploadBatchFile).toHaveBeenCalledTimes(1);
-    expect(wrapper.get('[data-testid="job-status-card"]').text()).toContain('QUEUED');
+    expect(wrapper.get('[data-testid="job-status-card"]').text()).toContain('排队中');
 
     await vi.advanceTimersByTimeAsync(1500);
     await flushPromises();
-    expect(wrapper.get('[data-testid="job-status-card"]').text()).toContain('RUNNING');
+    expect(wrapper.get('[data-testid="job-status-card"]').text()).toContain('执行中');
     expect(wrapper.get('[data-testid="job-status-card"]').text()).toContain('250 / 500');
 
     await vi.advanceTimersByTimeAsync(1500);
     await flushPromises();
-    expect(wrapper.get('[data-testid="job-status-card"]').text()).toContain('SUCCEEDED');
+    expect(wrapper.get('[data-testid="job-status-card"]').text()).toContain('已成功');
     expect(wrapper.get('[data-testid="job-status-card"]').text()).toContain('500 / 500');
   });
 
@@ -132,6 +132,6 @@ describe('SourcesView ingestion & JobView polling contract (AC-01)', () => {
     await flushPromises();
 
     expect(dataSourcesApi.submitJsonBatch).not.toHaveBeenCalled();
-    expect(wrapper.get('[data-testid="sources-error"]').text()).toContain('originRef');
+    expect(wrapper.get('[data-testid="sources-error"]').text()).toContain('原始出处');
   });
 });
