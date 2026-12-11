@@ -34,13 +34,18 @@ RUN set -eu; \
     find /workspace/dist -type f -exec chmod 0444 {} +
 
 
-FROM nginx/nginx-unprivileged:1.28.2-alpine AS runtime
+FROM nginx:1.28.2-alpine AS runtime
 
 LABEL org.opencontainers.image.description="Production static runtime image for Vue 3 Vite SPA"
 
-# Remove stock default web content and site config, then install template, entrypoint hook, and static assets
-USER root
-RUN rm -rf /usr/share/nginx/html/* /etc/nginx/conf.d/default.conf
+# Configure official nginx:alpine for unprivileged non-root execution (UID/GID 101, port 8080)
+RUN set -eu; \
+    sed -i '/^[[:space:]]*user[[:space:]]/d' /etc/nginx/nginx.conf; \
+    sed -i -E 's|pid[[:space:]]+(/var)?/run/nginx\.pid;|pid        /tmp/nginx.pid;|g' /etc/nginx/nginx.conf; \
+    grep -q '/tmp/nginx\.pid' /etc/nginx/nginx.conf; \
+    rm -rf /usr/share/nginx/html/* /etc/nginx/conf.d/default.conf; \
+    mkdir -p /etc/nginx/templates /var/cache/nginx/client_temp /var/cache/nginx/proxy_temp /var/cache/nginx/fastcgi_temp /var/cache/nginx/uwsgi_temp /var/cache/nginx/scgi_temp; \
+    chown -R 101:101 /etc/nginx/conf.d /var/cache/nginx
 
 COPY --chown=0:101 --chmod=0440 nginx.conf /etc/nginx/templates/default.conf.template
 COPY --chown=0:101 --chmod=0550 <<'EOF' /docker-entrypoint.d/15-configure-api-proxy.envsh
